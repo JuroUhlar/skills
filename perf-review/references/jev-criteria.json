@@ -10,14 +10,28 @@
     ]
   },
   "initiative": {
-    "summary": "Moved work forward without being assigned it, including acting on a suggestion.",
-    "instructions": "Rate only the final message, written by the reviewed person. Do they move work forward without being assigned it? Acting on a suggestion, their own or a colleague's, counts as much as an idea of their own. Sharing a PR, doc, or update with no sign the work was unassigned is routine, not initiative.",
-    "criteria": [
-      "Does only what was asked, just discusses, or shares their own work, such as a PR link for review, with no sign it was unassigned.",
-      "Offers to help, or suggests an improvement in passing.",
-      "Acts without being assigned: picks up a suggestion and does it, volunteers for work, or starts a fix, tool, or cleanup.",
-      "Carries unassigned work to a result others use, or drives a cross-team effort with a concrete plan."
-    ]
+    "summary": "Took on a real problem nobody assigned, including acting on a suggestion.",
+    "parts": {
+      "origin": {
+        "instructions": "Rate only the final message, written by the reviewed person, in the light of the earlier messages and any linked PRs listed after it. Where did the work come from? Judge only the source, not its size. A ticket someone else reported, a ticket under an epic, or a direct request means assigned; a ticket they reported themselves, especially one created after the PR, suggests they started it; a PR without a ticket says nothing either way. Acting on a colleague's passing suggestion counts as their own initiative.",
+        "criteria": [
+          "Assigned or asked for: planned or ticketed work, a direct request, release and deployment steps, review or approval requests; or no work at all, only discussion.",
+          "Unclear where it came from, or offers to do something without doing it yet.",
+          "Not assigned: acts on a suggestion or a problem they noticed, or volunteers for unowned work and does it.",
+          "Entirely their own idea, carried out without anyone asking."
+        ]
+      },
+      "size": {
+        "instructions": "Rate only the final message, written by the reviewed person, in the light of the earlier messages and any linked PRs listed after it. How big is the problem the work addresses? Judge its effect on other people's work, not effort or who asked. Use the message, the thread, and the PR's size and title.",
+        "criteria": [
+          "No work, or a trivial change: a typo, a link, a one-line config or CI fix.",
+          "A small fix or improvement that helps one person or one task.",
+          "A real problem that slowed or blocked others: a recurring failure, a bug others hit, a gap in tooling, docs, or process.",
+          "A problem with wide effect: across teams, for customers, or for many future tasks."
+        ]
+      }
+    },
+    "floor": 1.75
   },
   "helping": {
     "summary": "Unblocked or taught a colleague.",

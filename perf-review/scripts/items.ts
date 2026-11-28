@@ -3,8 +3,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readJson } from "./common.ts";
-import { isReply, jevCriteria, notionFile, plainSlack, reactionsOn, scoreLine, slackFile, slackNames, slackThreadsFile, threadKey, type JevCriteria, type ScoreLine, type Timestamp } from "./records.ts";
+import { readJson, utcDay } from "./common.ts";
+import { epochMs, githubFile, isReply, jevCriteria, jiraFile, notionFile, plainSlack, reactionsOn, scoreLine, slackFile, slackNames, slackThreadsFile, threadKey, type JevCriteria, type Pr, type ScoreLine, type Ticket, type Timestamp } from "./records.ts";
 import { parse } from "./schema.ts";
 
 /** `key`: the message's identity, so a thread's message is printed once across its items. */
@@ -21,6 +21,8 @@ export type Item = {
   /** This message's identity, matching the `key` of its copy in a later item's context. */
   key: string;
   text: string;
+  /** Facts about the PRs the message links and their tickets, from github.json and jira.json. */
+  prs: string[];
   context: ContextLine[];
   /** Emoji reactions from others, e.g. {"joy": 3}. */
   reactions: Record<string, number>;
@@ -28,6 +30,9 @@ export type Item = {
 
 export const DEFAULT_CRITERIA = fileURLToPath(new URL("../references/jev-criteria.json", import.meta.url));
 export const readCriteria = (path = DEFAULT_CRITERIA): JevCriteria => parse(jevCriteria, JSON.parse(readFileSync(path, "utf8")), path);
+/** Each criterion's own standout floor, for standouts(). */
+export const criteriaFloors = (criteria: JevCriteria): Record<string, number> =>
+  Object.fromEntries(Object.entries(criteria).flatMap(([k, c]) => (c.floor === null ? [] : [[k, c.floor]])));
 
 /** DIR/scores.jsonl from score-jev.ts, one line per item; if an item was scored twice, the later line wins. Empty without the file. */
 export function readScores(dir: string): ScoreLine[] {
@@ -40,8 +45,59 @@ export function readScores(dir: string): ScoreLine[] {
 const CONTEXT_CHARS = 1500;
 const clip = (s: string) => (s.length > CONTEXT_CHARS ? `${s.slice(0, CONTEXT_CHARS)}…` : s);
 
-/** `before`: how many messages just above a thread reply to include, besides the thread's first message. */
-export function loadItems(dir: string, before = 3): { items: Item[]; person: string; missingThreads: number } {
+const PR_LINK = /github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/gi;
+const TICKET_KEY = /\b[A-Z][A-Z0-9]+-\d+\b/gi;
+const MAX_PRS = 6;
+
+/** Looks up the PRs a message links and the tickets named in their title or branch. Without these facts a bare
+ * "here's a PR" reads the same whether the work was assigned or self-started, and small or large; who reported the ticket,
+ * whether it sits under an epic, whether it was created after the PR, and the PR's size tell them apart. `sameRepo` maps an old repo name to the
+ * one github.json uses. */
+export function prFacts(dir: string, person: string, sameRepo: ReadonlyMap<string, string> = new Map()): (text: string) => string[] {
+  const github = readJson(join(dir, "current", "github.json"), githubFile);
+  const jira = readJson(join(dir, "current", "jira.json"), jiraFile);
+  if (!github) return () => [];
+  const full = (r: string) => (r.includes("/") ? r : `${github.org}/${r}`).toLowerCase();
+  const renamed = new Map([...sameRepo].map(([from, into]) => [full(from), full(into)]));
+  const prs = new Map<string, { pr: Pr; mine: boolean }>();
+  for (const pr of github.reviewed) prs.set(`${pr.repo.toLowerCase()}#${pr.number}`, { pr, mine: false });
+  for (const pr of github.authored) prs.set(`${pr.repo.toLowerCase()}#${pr.number}`, { pr, mine: true });
+  const tickets = new Map<string, { ticket: Ticket; reported: boolean }>();
+  for (const ticket of jira?.implemented ?? []) tickets.set(ticket.key, { ticket, reported: false });
+  for (const ticket of jira?.reported ?? []) tickets.set(ticket.key, { ticket, reported: true });
+  const days = (from: Timestamp, to: Timestamp) => Math.round((epochMs(to) - epochMs(from)) / 86_400_000);
+  const when = (n: number) => (n === 0 ? "the same day as the PR" : `${Math.abs(n)} day${Math.abs(n) === 1 ? "" : "s"} ${n > 0 ? "after" : "before"} the PR was opened`);
+
+  return (text) => {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const [, repo = "", number = ""] of text.matchAll(PR_LINK)) {
+      const key = `${renamed.get(repo.toLowerCase()) ?? repo.toLowerCase()}#${number}`;
+      const found = prs.get(key);
+      if (!found || seen.has(key) || out.length >= MAX_PRS) continue;
+      seen.add(key);
+      const { pr, mine } = found;
+      if (!mine) {
+        out.push(`${pr.repo}#${pr.number} "${pr.title}", opened by ${pr.author.login ?? "a colleague"} and reviewed by ${person}.`);
+        continue;
+      }
+      const keys = new Set(`${pr.title} ${pr.head_ref}`.match(TICKET_KEY)?.map((k) => k.toUpperCase()));
+      const about = [...keys].flatMap((k) => {
+        const t = tickets.get(k);
+        if (!t) return [];
+        const by = t.reported ? `reported by ${person}` : "reported by someone else";
+        const epic = t.ticket.parent ? `under epic ${t.ticket.parent}` : "not under an epic";
+        return [`ticket ${k} "${t.ticket.summary}" was ${by}, ${epic}, created ${when(days(pr.created_at, t.ticket.created))}`];
+      });
+      out.push(`${pr.repo}#${pr.number} "${pr.title}", opened by ${person} on ${utcDay(pr.created_at)}, +${pr.additions}/-${pr.deletions} lines in ${pr.changed_files} file${pr.changed_files === 1 ? "" : "s"}${about.length ? `; ${about.join("; ")}` : ""}.`);
+    }
+    return out;
+  };
+}
+
+/** `before`: how many messages just above a thread reply to include, besides the thread's first message.
+ * `sameRepo`: old repo name to the one github.json uses, for PR links to renamed repos. */
+export function loadItems(dir: string, before = 3, sameRepo: ReadonlyMap<string, string> = new Map()): { items: Item[]; person: string; missingThreads: number } {
   const slack = readJson(join(dir, "current", "slack.json"), slackFile);
   const threads = readJson(join(dir, "current", "slack-threads.json"), slackThreadsFile);
   const notion = readJson(join(dir, "current", "notion.json"), notionFile);
@@ -51,6 +107,8 @@ export function loadItems(dir: string, before = 3): { items: Item[]; person: str
   // The thread's display name, so the person reads the same in every message; the Slack handle only as a fallback.
   if (slack && !names.has(slack.user_id)) names.set(slack.user_id, slack.user);
   const plain = (text: string) => clip(plainSlack(text, names));
+  const person = (slack && names.get(slack.user_id)) ?? notion?.user ?? "the reviewed person";
+  const facts = prFacts(dir, person, sameRepo);
 
   for (const m of slack?.messages ?? []) {
     const context: ContextLine[] = [];
@@ -64,17 +122,17 @@ export function loadItems(dir: string, before = 3): { items: Item[]; person: str
       }
     }
     const reactions = reactionsOn(m, threads) ?? {};
-    items.push({ id: m.permalink, source: "slack", at: m.at, where: `#${m.channel}${isReply(m) ? " (thread reply)" : ""}`, url: m.permalink, thread: threadKey(m.channel_id, m.thread_ts ?? m.ts), key: threadKey(m.channel_id, m.ts), text: plainSlack(m.text, names), context, reactions });
+    items.push({ id: m.permalink, source: "slack", at: m.at, where: `#${m.channel}${isReply(m) ? " (thread reply)" : ""}`, url: m.permalink, thread: threadKey(m.channel_id, m.thread_ts ?? m.ts), key: threadKey(m.channel_id, m.ts), text: plainSlack(m.text, names), prs: facts(m.text), context, reactions });
   }
   for (const c of notion?.comments ?? []) {
     const id = `${c.discussion || c.page_url}@${c.at}`;
     items.push({
-      id, source: "notion", at: c.at, where: `Notion comment on "${c.page_title}"`, url: c.page_url, thread: c.discussion || id, key: id, text: c.text,
+      id, source: "notion", at: c.at, where: `Notion comment on "${c.page_title}"`, url: c.page_url, thread: c.discussion || id, key: id, text: c.text, prs: [],
       context: [{ key: `page:${c.page_url}`, name: "page", text: c.page_title, role: "page" }], reactions: {},
     });
   }
   items.sort((a, b) => a.at.localeCompare(b.at));
-  return { items, person: (slack && names.get(slack.user_id)) ?? notion?.user ?? "the reviewed person", missingThreads };
+  return { items, person, missingThreads };
 }
 
 /** The item as one block of text: the conversation first, then the person's message, marked as the one to judge.
@@ -88,6 +146,7 @@ export function renderItem(item: Item, person: string, shown?: Set<string>): str
   }
   shown?.add(item.key);
   lines.push(`Final message, by ${person} (the one to rate):`, item.text);
+  if (item.prs.length) lines.push("", "Linked PRs:", ...item.prs.map((p) => `- ${p}`));
   const reactions = Object.entries(item.reactions);
   if (reactions.length) lines.push("", `Colleagues reacted with: ${reactions.map(([k, n]) => `:${k}: ×${n}`).join(", ")}`);
   return lines.join("\n");
@@ -96,13 +155,14 @@ export function renderItem(item: Item, person: string, shown?: Set<string>): str
 /** Defaults for standouts(): the top 5% of each criterion, if scoring at least 1 of 3. */
 export const STANDOUT_PERCENT = 5, STANDOUT_FLOOR = 1;
 
-/** Item id to the criteria it stands out on: in the criterion's top `percent` and scoring at least `floor` (of 3).
- * A fixed score cut-off would pick many items for criteria Jev scores generously and none for strict ones. */
-export function standouts(lines: readonly ScoreLine[], percent: number, floor: number): Map<string, string[]> {
+/** Item id to the criteria it stands out on: in the criterion's top `percent` and scoring at least `floor` (of 3), or the
+ * criterion's own floor from `floors` if higher. A fixed score cut-off alone would pick many items for criteria Jev scores
+ * generously and none for strict ones; a criterion's own floor keeps only the strong ones where precision matters more. */
+export function standouts(lines: readonly ScoreLine[], percent: number, floor: number, floors: Readonly<Record<string, number>> = {}): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const k of new Set(lines.flatMap((l) => Object.keys(l.scores)))) {
     const sorted = lines.map((l) => l.scores[k] ?? 0).sort((a, b) => b - a);
-    const cut = Math.max(floor, sorted[Math.max(1, Math.ceil((sorted.length * percent) / 100)) - 1] ?? Infinity);
+    const cut = Math.max(floor, floors[k] ?? 0, sorted[Math.max(1, Math.ceil((sorted.length * percent) / 100)) - 1] ?? Infinity);
     for (const l of lines) if ((l.scores[k] ?? 0) >= cut) out.set(l.id, [...(out.get(l.id) ?? []), k]);
   }
   return out;

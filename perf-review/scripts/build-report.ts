@@ -10,9 +10,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { readCriteria, readScores, STANDOUT_FLOOR, STANDOUT_PERCENT, standouts } from "./items.ts";
+import { criteriaFloors, readCriteria, readScores, STANDOUT_FLOOR, STANDOUT_PERCENT, standouts } from "./items.ts";
 import {
-  AUTOMATED_BRANCH_PREFIXES, AUTOMATED_TITLE_RULE, BOT_LOGINS, automatedReason, earliest, fatal, hoursBetween, inPeriod, isBot, isMain, isNonEmpty, log, median, readJson, utcDay, writeJson,
+  AUTOMATED_BRANCH_PREFIXES, AUTOMATED_TITLE_RULE, BOT_LOGINS, automatedReason, earliest, fatal, hoursBetween, inPeriod, isBot, isMain, isNonEmpty, log, median, readJson, utcDay, writeJson, parseSameRepo,
 } from "./common.ts";
 import {
   epochMs, githubFile, highlights as highlightsSchema, reactionsOn, plainSlack, slackNames, slackThreadsFile, type ScoreLine, type SlackThreadsFile, isReply, jiraFile, notionFile, slackFile,
@@ -368,11 +368,11 @@ export type ScoredItem = Pick<ScoreLine, "url" | "where" | "at" | "text"> & { sc
 /** `about`: each criterion's summary from jev-criteria.json, for readers. */
 export type ScoreSummary = { scored: number; strong: Record<string, number>; top: Record<string, ScoredItem[]>; about: Record<string, string> };
 
-export function summarizeScores(lines: ScoreLine[], topN = 8, about: Record<string, string> = {}): ScoreSummary {
+export function summarizeScores(lines: ScoreLine[], topN = 8, about: Record<string, string> = {}, floors: Readonly<Record<string, number>> = {}): ScoreSummary {
   const criteria = [...new Set(lines.flatMap((l) => Object.keys(l.scores)))];
   const strong: Record<string, number> = {};
   const top: Record<string, ScoredItem[]> = {};
-  const stand = [...standouts(lines, STANDOUT_PERCENT, STANDOUT_FLOOR).values()];
+  const stand = [...standouts(lines, STANDOUT_PERCENT, STANDOUT_FLOOR, floors).values()];
   for (const k of criteria) {
     const scored = lines.map((l) => ({ url: l.url, where: l.where, at: l.at, text: l.text, score: l.scores[k] ?? 0 }));
     strong[k] = stand.filter((c) => c.includes(k)).length;
@@ -422,7 +422,10 @@ export function build(dir: string, { bots = new Set(), sameRepo = new Map() }: B
   for (const src of Object.keys(report.sources) as Source[]) report.source_info[src] = notes[src];
   report.highlights = readJson(join(dir, "highlights.json"), highlightsSchema) ?? [];
   const lines = readScores(dir);
-  if (lines.length) report.scores = summarizeScores(lines, 8, Object.fromEntries(Object.entries(readCriteria()).map(([k, c]) => [k, c.summary])));
+  if (lines.length) {
+    const criteria = readCriteria();
+    report.scores = summarizeScores(lines, 8, Object.fromEntries(Object.entries(criteria).map(([k, c]) => [k, c.summary])), criteriaFloors(criteria));
+  }
   return report;
 }
 
@@ -456,12 +459,7 @@ function main() {
   const [dir] = positionals;
   if (dir === undefined) fatal(usage);
   const bots = new Set(values.bots.split(",").map((b) => b.trim().toLowerCase()).filter(Boolean));
-  const sameRepo = new Map<string, string>();
-  for (const pair of values["same-repo"].flatMap((v) => v.split(","))) {
-    const [from, into, ...extra] = pair.split("=").map((x) => x.trim());
-    if (!from || !into || extra.length) fatal(`--same-repo expects old=new, got "${pair}". ${usage}`);
-    sameRepo.set(from, into);
-  }
+  const sameRepo = parseSameRepo(values["same-repo"], usage);
   const report = build(dir, { bots, sameRepo });
   writeJson(join(dir, "metrics.json"), report);
   writeFileSync(join(dir, "report.html"), render(report));

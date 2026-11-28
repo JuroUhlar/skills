@@ -10,8 +10,9 @@ import { reactionGroup, build, githubMetrics, jiraMetrics, monthly, render, revi
 import { toRecord } from "./collect-github.ts";
 import { startedAt, toTicket } from "./collect-jira.ts";
 import { htmlToText, parseDiscussions } from "./collect-notion.ts";
-import { loadItems, readCriteria, readScores, renderItem, standouts } from "./items.ts";
+import { loadItems, prFacts, readCriteria, readScores, renderItem, standouts } from "./items.ts";
 import { threadError } from "./collect-slack-threads.ts";
+import { combine, questions } from "./score-jev.ts";
 import { channelKind, threadOf } from "./collect-slack.ts";
 import { automatedReason, inPeriod, isBot, median, monthChunks, utcDay } from "./common.ts";
 import { batchTexts, pickItems } from "./prepare-batches.ts";
@@ -21,6 +22,7 @@ import {
   type Ticket, type Timestamp,
 } from "./records.ts";
 import { array, literal, nullable, number, object, parse, ParseError, string, withDefault } from "./schema.ts";
+import { jevCriteria } from "./records.ts";
 
 const d = (s: string): Day => {
   assert.ok(isDay(s), s);
@@ -201,20 +203,20 @@ describe("plainSlack", () => {
 
 describe("jev scores", () => {
   it("ranks items per criterion and counts each criterion's top 5% as standouts", () => {
-    const line = (url: string, insight: number, humor: number) => ({ id: url, source: "slack" as const, at: t("2026-03-01T00:00:00Z"), where: "#c", url, text: "x", model: "jev", scores: { insight, humor }, confidence: { insight: 1, humor: 1 } });
+    const line = (url: string, insight: number, humor: number) => ({ id: url, source: "slack" as const, at: t("2026-03-01T00:00:00Z"), where: "#c", url, text: "x", model: "jev", scores: { insight, humor }, confidence: { insight: 1, humor: 1 }, parts: {} });
     const s = summarizeScores([line("a", 0.2, 2.1), line("b", 2.4, 0), line("c", 2, 0.1)], 2);
     assert.deepEqual(s.top.insight?.map((i) => i.url), ["b", "c"]);
     assert.deepEqual(s.strong, { insight: 1, humor: 1 });
   });
   it("handles no scores, scores all below the floor, and ties at the cut-off", () => {
-    const line = (id: string, insight: number) => ({ id, source: "slack" as const, at: t("2026-03-01T00:00:00Z"), where: "#c", url: id, text: "x", model: "jev", scores: { insight }, confidence: {} });
+    const line = (id: string, insight: number) => ({ id, source: "slack" as const, at: t("2026-03-01T00:00:00Z"), where: "#c", url: id, text: "x", model: "jev", scores: { insight }, confidence: {}, parts: {} });
     assert.equal(standouts([], 5, 1).size, 0);
     assert.equal(standouts([line("a", 0.9), line("b", 0.5)], 50, 1).size, 0);
     assert.deepEqual([...standouts([line("a", 2), line("b", 2), line("c", 1.5), line("d", 1)], 25, 1).keys()], ["a", "b"]);
   });
   it("reads scores.jsonl with the later line winning for an item scored twice", () => {
     const base = dir();
-    const score = (insight: number) => JSON.stringify({ id: "x", source: "slack", at: "2026-02-02T00:00:00Z", where: "#c", url: "https://x", text: "x", model: "jev", scores: { insight }, confidence: {} });
+    const score = (insight: number) => JSON.stringify({ id: "x", source: "slack", at: "2026-02-02T00:00:00Z", where: "#c", url: "https://x", text: "x", model: "jev", scores: { insight }, confidence: {}, parts: {} });
     writeFileSync(join(base, "scores.jsonl"), `${score(0.5)}\n${score(2.5)}\n`);
     assert.deepEqual(readScores(base).map((l) => l.scores.insight), [2.5]);
     assert.deepEqual(readScores(dir()), []);
@@ -223,9 +225,31 @@ describe("jev scores", () => {
     for (const [k, c] of Object.entries(readCriteria())) assert.ok(c.summary, k);
   });
   it("picks each criterion's top percent, above a floor", () => {
-    const line = (id: string, insight: number, captain: number) => ({ id, source: "slack" as const, at: t("2026-03-01T00:00:00Z"), where: "#c", url: id, text: "x", model: "jev", scores: { insight, captain }, confidence: {} });
+    const line = (id: string, insight: number, captain: number) => ({ id, source: "slack" as const, at: t("2026-03-01T00:00:00Z"), where: "#c", url: id, text: "x", model: "jev", scores: { insight, captain }, confidence: {}, parts: {} });
     const lines = [line("a", 2.5, 0.1), line("b", 2.0, 0.2), line("c", 0.3, 1.4), line("d", 0.2, 0.9)];
     assert.deepEqual([...standouts(lines, 50, 1)], [["a", ["insight"]], ["b", ["insight"]], ["c", ["captain"]]]);
+  });
+});
+
+describe("criteria with parts", () => {
+  const criteria = parse(jevCriteria, {
+    insight: { instructions: "i", criteria: ["0", "1"] },
+    initiative: { parts: { origin: { instructions: "o", criteria: ["0", "1"] }, size: { instructions: "s", criteria: ["0", "1"] } }, floor: 2 },
+  });
+  it("asks each part separately and scores the criterion as its lowest part", () => {
+    assert.deepEqual(Object.keys(questions(criteria)), ["insight", "initiative_origin", "initiative_size"]);
+    const got = combine(criteria, { insight: { score: 1.5, confidence: 0.9 }, initiative_origin: { score: 2.8, confidence: 0.7 }, initiative_size: { score: 0.4, confidence: 0.6 } });
+    assert.deepEqual(got, { scores: { insight: 1.5, initiative: 0.4 }, confidence: { insight: 0.9, initiative: 0.6 }, parts: { initiative_origin: 2.8, initiative_size: 0.4 } });
+  });
+  it("rejects a criterion with both a question and parts, or neither", () => {
+    assert.throws(() => parse(jevCriteria, { x: { instructions: "i", criteria: ["0"], parts: { a: { instructions: "a", criteria: ["0"] } } } }), ParseError);
+    assert.throws(() => parse(jevCriteria, { x: { summary: "only a summary" } }), ParseError);
+  });
+  it("keeps only items above a criterion's own floor", () => {
+    const line = (id: string, initiative: number) => ({ id, source: "slack" as const, at: t("2026-03-01T00:00:00Z"), where: "#c", url: id, text: "x", model: "jev", scores: { initiative }, confidence: {}, parts: {} });
+    const lines = [line("a", 2.4), line("b", 1.6), line("c", 0.2), line("d", 0.1)];
+    assert.deepEqual([...standouts(lines, 50, 1).keys()], ["a", "b"]);
+    assert.deepEqual([...standouts(lines, 50, 1, { initiative: 2 }).keys()], ["a"]);
   });
 });
 
@@ -433,6 +457,23 @@ describe("files and report", () => {
     assert.deepEqual(first.context.map((c) => `${c.role}:${c.name}`), ["thread start:Ann", "earlier reply:Cy", "earlier reply:Di"]);
     assert.match(renderItem(first, "me"), /Thread start, by Ann:\nmsg 1\.0[\s\S]*Final message, by me \(the one to rate\):\nmy answer$/);
   });
+  it("describes linked PRs with their tickets, so assigned and self-started work read differently", () => {
+    const base = dir();
+    const tk = (key: string, created: string, parent: string | null): Ticket => ({ key, summary: `about ${key}`, type: "Task", status: "Done", project: "A", priority: null, parent,
+      created: t(created), started: null, resolved: null, resolution: null, url: "u" });
+    write(join(base, "current", "github.json"), gh(
+      [merged({ number: 1, title: "AB-1 Add export", head_ref: "ab-2-export" }), merged({ repo: "acme/new", number: 7, title: "Fix typo", head_ref: "fix" })],
+      [open({ number: 3, title: "Their change" })]));
+    write(join(base, "current", "jira.json"), { source: "jira", site: "x", period: YEAR, collected_at: "2026-12-31T00:00:00Z",
+      implemented: [tk("AB-1", "2026-02-20T00:00:00.000+0000", "AB-100")], reported: [tk("AB-2", "2026-03-03T00:00:00.000+0000", null)] });
+    const facts = prFacts(base, "Me", new Map([["old", "new"]]));
+    assert.deepEqual(facts("see github.com/acme/app/pull/1 and https://github.com/acme/app/pull/1/files, https://github.com/ACME/old/pull/7, github.com/acme/app/pull/3, github.com/acme/app/pull/99"), [
+      `acme/app#1 "AB-1 Add export", opened by Me on 2026-03-01, +30/-10 lines in 2 files; ticket AB-1 "about AB-1" was reported by someone else, under epic AB-100, created 9 days before the PR was opened; ticket AB-2 "about AB-2" was reported by Me, not under an epic, created 2 days after the PR was opened.`,
+      'acme/new#7 "Fix typo", opened by Me on 2026-03-01, +30/-10 lines in 2 files.',
+      'acme/app#3 "Their change", opened by bob and reviewed by Me.',
+    ]);
+    assert.deepEqual(prFacts(dir(), "Me")("github.com/acme/app/pull/1"), []);
+  });
   it("calls the person by their thread display name, not their Slack handle", () => {
     const base = dir();
     write(join(base, "current", "slack.json"), slack([message("2.0", "2026-02-01T10:00:00Z", "C1", "1.0", "mine")]));
@@ -442,7 +483,7 @@ describe("files and report", () => {
   });
   it("keeps a thread's picked items together, once per thread, and never splits a thread across batches", () => {
     const item = (id: string, thread: string, at: string, earlier: string[] = []) => ({ id, source: "slack" as const, at: toTimestamp(new Date(at)), where: "#C1 (thread reply)", url: `https://x/${id}`,
-      thread, key: id, text: `text ${id}`, reactions: {},
+      thread, key: id, text: `text ${id}`, prs: [], reactions: {},
       context: [{ key: `${thread}-start`, name: "Ann", text: `start of ${thread}`, role: "thread start" as const },
         ...earlier.map((e) => ({ key: e, name: "me", text: `edited copy of ${e}`, role: "earlier reply" as const }))] });
     const pick = (i: ReturnType<typeof item>) => ({ item: i, scores: { insight: 2 }, standsOut: ["insight"] });
@@ -456,7 +497,7 @@ describe("files and report", () => {
   it("shows a thread's earlier message once by identity, even if its copy's text differs, and keeps distinct look-alikes", () => {
     const pick = (i: ReturnType<typeof item>) => ({ item: i, scores: { insight: 2 }, standsOut: ["insight"] });
     const item = (id: string, at: string, context: { key: string; text: string }[]) => ({ id, source: "slack" as const, at: toTimestamp(new Date(at)), where: "#C1", url: `https://x/${id}`,
-      thread: "T", key: id, text: `text ${id}`, reactions: {}, context: context.map((c) => ({ ...c, name: "Bob", role: "earlier reply" as const })) });
+      thread: "T", key: id, text: `text ${id}`, prs: [], reactions: {}, context: context.map((c) => ({ ...c, name: "Bob", role: "earlier reply" as const })) });
     const [text] = batchTexts([pick(item("b", "2026-02-02T00:00:00Z", [{ key: "a", text: "edited a" }, { key: "x", text: "(PNG: image.png)" }, { key: "y", text: "(PNG: image.png)" }])),
       pick(item("a", "2026-02-01T00:00:00Z", []))], "me", 10);
     assert.equal((text ?? "").includes("edited a"), false);
@@ -464,7 +505,7 @@ describe("files and report", () => {
   });
   it("starts a new batch before a thread that would overflow it", () => {
     const pick = (id: string, thread: string) => ({ item: { id, source: "slack" as const, at: toTimestamp(new Date("2026-02-01T00:00:00Z")), where: "#C1", url: `https://x/${id}`,
-      thread, key: id, text: id, reactions: {}, context: [] }, scores: null, standsOut: [] });
+      thread, key: id, text: id, prs: [], reactions: {}, context: [] }, scores: null, standsOut: [] });
     const picked = [pick("1", "A"), pick("2", "B"), pick("3", "C"), pick("4", "D"), ...["5", "6", "7"].map((id) => pick(id, "E")), pick("8", "F")];
     assert.deepEqual(batchTexts(picked, "me", 5).map((b) => b.split("--- https://x/").length - 1), [4, 4]);
   });

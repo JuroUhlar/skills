@@ -174,3 +174,14 @@ export function periodArgs(values: { from?: string; to?: string; out?: string },
   if (from > to) fatal(`--from ${from} is after --to ${to}`);
   return { from, to, out };
 }
+
+/** `--same-repo old=new` values (repeated or comma-separated) as a map, for a repo that was renamed or replaced. */
+export function parseSameRepo(values: readonly string[], usage: string): Map<string, string> {
+  const sameRepo = new Map<string, string>();
+  for (const pair of values.flatMap((v) => v.split(","))) {
+    const [from, into, ...extra] = pair.split("=").map((x) => x.trim());
+    if (!from || !into || extra.length) fatal(`--same-repo expects old=new, got "${pair}". ${usage}`);
+    sameRepo.set(from, into);
+  }
+  return sameRepo;
+}

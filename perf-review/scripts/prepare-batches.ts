@@ -1,6 +1,6 @@
 // Split current-period Slack messages and Notion comments into text batches for highlight sub-agents.
 //
-//   node prepare-batches.ts DIR [--size 150] [--context 3] [--top 5] [--min-score 1] [--min-chars 40]
+//   node prepare-batches.ts DIR [--size 150] [--context 3] [--top 5] [--min-score 1] [--min-chars 40] [--same-repo old=new ...]
 //
 // With DIR/scores.jsonl (score-jev.ts), keeps only items in the top --top percent of some criterion that also
 // score at least --min-score on it, strongest first, with their scores. Without it, keeps every item of at least --min-chars.
@@ -8,20 +8,22 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { fatal, isMain, log } from "./common.ts";
-import { loadItems, readScores, renderItem, STANDOUT_FLOOR, STANDOUT_PERCENT, standouts, type Item } from "./items.ts";
+import { fatal, isMain, log, parseSameRepo } from "./common.ts";
+import { criteriaFloors, loadItems, readCriteria, readScores, renderItem, STANDOUT_FLOOR, STANDOUT_PERCENT, standouts, type Item } from "./items.ts";
+
+const USAGE = "usage: prepare-batches.ts DIR [--size 150] [--context 3] [--top 5] [--min-score 1] [--min-chars 40] [--same-repo old=new ...]";
 
 export type Picked = { item: Item; scores: Record<string, number> | null; standsOut: string[] };
 
-export function pickItems(dir: string, opts: { before: number; top: number; minScore: number; minChars: number }): { picked: Picked[]; person: string; scored: boolean } {
-  const { items, person } = loadItems(dir, opts.before);
+export function pickItems(dir: string, opts: { before: number; top: number; minScore: number; minChars: number; sameRepo?: ReadonlyMap<string, string> }): { picked: Picked[]; person: string; scored: boolean } {
+  const { items, person } = loadItems(dir, opts.before, opts.sameRepo);
   const lines = readScores(dir);
   if (!lines.length) {
     const picked = items.filter((i) => [...i.text.trim()].length >= opts.minChars).map((item) => ({ item, scores: null, standsOut: [] }));
     return { picked, person, scored: false };
   }
   const scores = new Map(lines.map((l) => [l.id, l.scores]));
-  const stand = standouts(lines, opts.top, opts.minScore);
+  const stand = standouts(lines, opts.top, opts.minScore, criteriaFloors(readCriteria()));
   const best = (s: Record<string, number>) => Math.max(0, ...Object.values(s));
   const picked = items.flatMap((item) => {
     const s = scores.get(item.id);
@@ -56,16 +58,16 @@ export function batchTexts(picked: readonly Picked[], person: string, size: numb
 
 function main() {
   const { values, positionals } = parseArgs({
-    options: { size: { type: "string", default: "150" }, context: { type: "string", default: "3" }, top: { type: "string", default: String(STANDOUT_PERCENT) }, "min-score": { type: "string", default: String(STANDOUT_FLOOR) }, "min-chars": { type: "string", default: "40" } },
+    options: { size: { type: "string", default: "150" }, context: { type: "string", default: "3" }, top: { type: "string", default: String(STANDOUT_PERCENT) }, "min-score": { type: "string", default: String(STANDOUT_FLOOR) }, "min-chars": { type: "string", default: "40" }, "same-repo": { type: "string", multiple: true, default: [] } },
     allowPositionals: true,
   });
   const [dir] = positionals;
   const size = Number(values.size), before = Number(values.context), top = Number(values.top), minScore = Number(values["min-score"]), minChars = Number(values["min-chars"]);
   if (dir === undefined || !Number.isInteger(size) || size < 1 || !Number.isInteger(before) || before < 0 || !(top > 0 && top <= 100) || Number.isNaN(minScore) || !Number.isInteger(minChars) || minChars < 0) {
-    fatal("usage: prepare-batches.ts DIR [--size 150] [--context 3] [--top 5] [--min-score 1] [--min-chars 40]");
+    fatal(USAGE);
   }
 
-  const { picked, person, scored } = pickItems(dir, { before, top, minScore, minChars });
+  const { picked, person, scored } = pickItems(dir, { before, top, minScore, minChars, sameRepo: parseSameRepo(values["same-repo"], USAGE) });
   const out = join(dir, "batches");
   mkdirSync(out, { recursive: true });
   for (const f of readdirSync(out)) rmSync(join(out, f));

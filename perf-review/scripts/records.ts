@@ -295,7 +295,19 @@ export type NotionFile = Infer<typeof notionFile>;
 // Jev scoring: criteria from references/jev-criteria.json, results in DIR/scores.jsonl (score-jev.ts).
 
 /** `summary` is for people reading the report; Jev sees `instructions` and the `criteria` levels. */
-export const jevCriteria = record(object({ summary: withDefault(string, () => ""), instructions: string, criteria: array(string) }));
+const jevQuestion = object({ instructions: string, criteria: array(string) });
+/** One criterion: a single Jev question, or `parts` asked separately whose lowest score is the criterion's score, for a
+ * criterion that needs two things at once. `floor`: the lowest score that can stand out, above the default. */
+const jevCriterion = object({
+  summary: withDefault(string, () => ""),
+  instructions: withDefault(string, () => ""),
+  criteria: withDefault(array(string), () => []),
+  parts: withDefault<Record<string, Infer<typeof jevQuestion>>>(record(jevQuestion), () => ({})),
+  floor: withDefault(nullable(number), () => null),
+});
+type JevCriterion = Infer<typeof jevCriterion>;
+const asksOneWay = (c: JevCriterion): c is JevCriterion => (Object.keys(c.parts).length > 0) !== (c.instructions !== "" && c.criteria.length > 0);
+export const jevCriteria = record(refine(jevCriterion, asksOneWay, "either instructions and criteria, or parts"));
 export type JevCriteria = Infer<typeof jevCriteria>;
 export const scoreLine = object({
   id: string,
@@ -308,6 +320,8 @@ export const scoreLine = object({
   /** Per criterion: Jev's probability-weighted level, 0 to the number of levels minus 1. */
   scores: record(number),
   confidence: record(number),
+  /** Scores of a criterion's parts, as `criterion_part`, when it has parts. */
+  parts: withDefault<Record<string, number>>(record(number), () => ({})),
 });
 export type ScoreLine = Infer<typeof scoreLine>;
 
