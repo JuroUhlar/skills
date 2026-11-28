@@ -9,8 +9,9 @@
 // Writes DIR/metrics.json and DIR/report.html. Missing sources are listed in the report.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { criteriaFloors, readCriteria, readScores, STANDOUT_FLOOR, STANDOUT_PERCENT, standouts } from "./items.ts";
+import { criteriaFloors, DEFAULT_CRITERIA, readCriteria, readScores, STANDOUT_FLOOR, STANDOUT_PERCENT, standouts } from "./items.ts";
 import {
   AUTOMATED_BRANCH_PREFIXES, AUTOMATED_TITLE_RULE, BOT_LOGINS, automatedReason, earliest, fatal, hoursBetween, inPeriod, isBot, isMain, isNonEmpty, log, median, readJson, utcDay, writeJson, parseSameRepo,
 } from "./common.ts";
@@ -209,7 +210,6 @@ export function slackMetrics(s: SlackFile, threads: SlackThreadsFile | null = nu
     monthly: { messages: monthly(msgs, s.period, (m) => m.at) },
     lists: {
       "Slack channels": countBy(msgs.map((m) => m.channel)),
-      ...(threads ? { "Reactions you received": countBy(reacted.flatMap(({ r }) => Object.entries(r).flatMap(([name, n]) => Array<string>(n).fill(`:${name}:`)))) } : {}),
     },
     ...(threads ? { details: { "most-appreciated Slack messages": top("appreciation"), "Slack messages with the most laughs": top("laugh") } } : {}),
     caveats: skippedTotal ? [`Slack excluded ${skippedTotal} messages in DMs and private channels (${skipped.map(([k, v]) => `${v} ${k}`).join(", ")}).`] : [],
@@ -332,7 +332,7 @@ export function metricInfo(): Record<MetricKey, MetricInfo> {
     threads_started_per_100_messages: { name: "Slack threads started per 100 messages", def: "How often you start a conversation rather than reply in one.", better: "higher",
       more: ["A thread start is a top-level message in a channel; everything else is a reply."] },
     appreciation_per_100_messages: { name: "Appreciation reactions per 100 messages", def: "Thanks, 🙌, 🎉, 🔥, 👍 and similar reactions from others on your public messages.", better: "higher",
-      more: ["Each person's reaction counts once per emoji; your own reactions don't count.", "Acknowledgements (👀 ✅) and votes (➕ 1️⃣ 🅱️) don't count.", "Matched by emoji name, so custom emoji like :thankyou: count; the full list is under Reactions you received.", "Needs collect-slack-threads.ts for the period; blank without it."] },
+      more: ["Each person's reaction counts once per emoji; your own reactions don't count.", "Acknowledgements (👀 ✅) and votes (➕ 1️⃣ 🅱️) don't count.", "Matched by emoji name, so custom emoji like :thankyou: count.", "Needs collect-slack-threads.ts for the period; blank without it."] },
     laughs_per_100_messages: { name: "Laugh reactions per 100 messages", def: "😂, 🤣, 😄 and similar reactions from others on your public messages.", better: "higher",
       more: ["Each person's reaction counts once per emoji; your own reactions don't count.", "Needs collect-slack-threads.ts for the period; blank without it."] },
     active_channels: { name: "Slack channels active in", def: "Distinct public channels you posted in.", better: "higher" },
@@ -366,19 +366,24 @@ export type Report = {
 
 export type ScoredItem = Pick<ScoreLine, "url" | "where" | "at" | "text"> & { score: number };
 /** `about`: each criterion's summary from jev-criteria.json, for readers. */
-export type ScoreSummary = { scored: number; strong: Record<string, number>; top: Record<string, ScoredItem[]>; about: Record<string, string> };
+export type ScoreSummary = { scored: number; strong: Record<string, number>; top: Record<string, ScoredItem[]>; about: Record<string, string>; criteria_url?: string };
 
-export function summarizeScores(lines: ScoreLine[], topN = 8, about: Record<string, string> = {}, floors: Readonly<Record<string, number>> = {}): ScoreSummary {
+const PREVIEW_CHARS = 280;
+const preview = (t: string) => (t.length > PREVIEW_CHARS ? `${t.slice(0, PREVIEW_CHARS)}…` : t);
+
+export function summarizeScores(lines: ScoreLine[], topN = Infinity, about: Record<string, string> = {}, floors: Readonly<Record<string, number>> = {}, criteriaUrl?: string): ScoreSummary {
   const criteria = [...new Set(lines.flatMap((l) => Object.keys(l.scores)))];
   const strong: Record<string, number> = {};
   const top: Record<string, ScoredItem[]> = {};
-  const stand = [...standouts(lines, STANDOUT_PERCENT, STANDOUT_FLOOR, floors).values()];
+  const standMap = standouts(lines, STANDOUT_PERCENT, STANDOUT_FLOOR, floors);
   for (const k of criteria) {
-    const scored = lines.map((l) => ({ url: l.url, where: l.where, at: l.at, text: l.text, score: l.scores[k] ?? 0 }));
-    strong[k] = stand.filter((c) => c.includes(k)).length;
+    const standLines = lines.filter((l) => standMap.get(l.id)?.includes(k));
+    strong[k] = standLines.length;
+    const pool = Number.isFinite(topN) ? lines : standLines;
+    const scored = pool.map((l) => ({ url: l.url, where: l.where, at: l.at, text: preview(l.text), score: l.scores[k] ?? 0 }));
     top[k] = scored.sort((a, b) => b.score - a.score).slice(0, topN);
   }
-  return { scored: lines.length, strong, top, about };
+  return { scored: lines.length, strong, top, about, ...(criteriaUrl ? { criteria_url: criteriaUrl } : {}) };
 }
 
 /** Rename repos so a moved or replaced repo counts as one. Names without an org get the file's org. */
@@ -424,7 +429,7 @@ export function build(dir: string, { bots = new Set(), sameRepo = new Map() }: B
   const lines = readScores(dir);
   if (lines.length) {
     const criteria = readCriteria();
-    report.scores = summarizeScores(lines, 8, Object.fromEntries(Object.entries(criteria).map(([k, c]) => [k, c.summary])), criteriaFloors(criteria));
+    report.scores = summarizeScores(lines, Infinity, Object.fromEntries(Object.entries(criteria).map(([k, c]) => [k, c.summary])), criteriaFloors(criteria), pathToFileURL(DEFAULT_CRITERIA).href);
   }
   return report;
 }

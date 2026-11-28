@@ -203,10 +203,13 @@ describe("plainSlack", () => {
 
 describe("jev scores", () => {
   it("ranks items per criterion and counts each criterion's top 5% as standouts", () => {
-    const line = (url: string, insight: number, humor: number) => ({ id: url, source: "slack" as const, at: t("2026-03-01T00:00:00Z"), where: "#c", url, text: "x", model: "jev", scores: { insight, humor }, confidence: { insight: 1, humor: 1 }, parts: {} });
+    const line = (url: string, insight: number, humor: number, text = "x") => ({ id: url, source: "slack" as const, at: t("2026-03-01T00:00:00Z"), where: "#c", url, text, model: "jev", scores: { insight, humor }, confidence: { insight: 1, humor: 1 }, parts: {} });
     const s = summarizeScores([line("a", 0.2, 2.1), line("b", 2.4, 0), line("c", 2, 0.1)], 2);
     assert.deepEqual(s.top.insight?.map((i) => i.url), ["b", "c"]);
     assert.deepEqual(s.strong, { insight: 1, humor: 1 });
+    const all = summarizeScores([line("a", 0.2, 2.1), line("b", 2.4, 0, "z".repeat(400)), line("c", 2, 0.1)]);
+    assert.deepEqual(all.top.insight?.map((i) => i.url), ["b"]);
+    assert.equal(all.top.insight?.[0]?.text.length, 281);
   });
   it("handles no scores, scores all below the floor, and ties at the cut-off", () => {
     const line = (id: string, insight: number) => ({ id, source: "slack" as const, at: t("2026-03-01T00:00:00Z"), where: "#c", url: id, text: "x", model: "jev", scores: { insight }, confidence: {}, parts: {} });
@@ -441,7 +444,7 @@ describe("files and report", () => {
     const s = build(base).sources.slack?.current;
     assert.equal(s?.metrics.laughs_per_100_messages, 150);
     assert.equal(s?.metrics.appreciation_per_100_messages, 100);
-    assert.deepEqual(s?.lists?.["Reactions you received"], [[":joy:", 3], [":+1:", 2], [":eyes:", 2], [":handshake:", 1]]);
+    assert.equal(s?.lists?.["Reactions you received"], undefined);
     assert.match(renderItem(loadItems(base).items[0] ?? assert.fail(), "me"), /Colleagues reacted with: :joy: ×3, :\+1: ×2, :eyes: ×2, :handshake: ×1$/);
   });
   it("gives a thread reply the thread start and the replies just above it", () => {
