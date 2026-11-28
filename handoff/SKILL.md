@@ -1,24 +1,18 @@
 ---
 name: handoff
-description: Use when the user invokes handoff, asks for a handoff summary, or asks for a prompt to continue the work in a new session or another agent.
+description: Write a self-contained handoff summary and save it to HANDOFF.md for a fresh session or another agent.
+disable-model-invocation: true
 ---
 
 # Handoff
 
 Write a summary a fresh session can start from with no other context. Save it to `HANDOFF.md` in the scratchpad (or the working directory if there is none), print its absolute path, and print the summary so the user can paste it.
 
-## Contents
+## Include
 
-- **Goal**: what the user wants, in their words where it matters.
-- **State**: done, in progress, not started. Branch, uncommitted changes, open PRs.
-- **Decisions**: what was decided and why, including options the user rejected. A fresh session re-proposes rejected options unless told.
-- **Evidence**: commands, outputs, and file paths that settled questions. Quote error messages exactly.
-- **Dead ends**: what was tried and failed, so it isn't retried.
-- **Next step**: the single next action, concrete enough to start without asking.
-- **Open questions**: what still needs the user.
+- **Goal and state:** what the user wants (in their words where it matters), what is done, in progress, and not started, plus branch, uncommitted changes, and open PRs.
+- **Decisions and user corrections:** what was decided and why, options the user rejected (so the next session does not re-propose them), and preferences stated in this conversation.
+- **Evidence and dead ends:** commands, exact error messages, `path:line` pointers (never paste file contents), and failed approaches so they are not retried.
+- **Next step and open questions:** the single concrete next action and anything that still needs the user.
 
-## Rules
-
-- Point to files with `path:line` instead of pasting their contents; the next session can read them.
-- Include user corrections and preferences stated in this conversation; they are lost otherwise.
-- Don't do more work while writing the handoff. Every extra turn re-reads the whole context.
+Stop doing task work once handoff starts; every extra turn re-reads the whole context.

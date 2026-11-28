@@ -38,7 +38,6 @@
         "./reflect",
         "./reframe",
         "./security-advisory",
-        "./sharpen",
         "./show-me",
         "./snyk-api",
         "./stage-pr",
@@ -229,7 +228,7 @@
     },
     {
       "name": "handoff",
-      "description": "Use when the user invokes handoff, asks for a handoff summary, or asks for a prompt to continue the work in a new session or another agent.",
+      "description": "Write a self-contained handoff summary and save it to HANDOFF.md for a fresh session or another agent.",
       "source": "./handoff",
       "strict": false,
       "skills": [
@@ -310,7 +309,7 @@
     },
     {
       "name": "reframe",
-      "description": "Use when the user invokes reframe, lacks the technical vocabulary for what they want to build, or asks to map a rough description to expert terms and rewrite it as a prompt without executing the task.",
+      "description": "Upgrade a rough or shallow prompt before running it by naming expert terms, neighboring fields, practitioner methods, raw sources, and external checks.",
       "source": "./reframe",
       "strict": false,
       "skills": [
@@ -321,15 +320,6 @@
       "name": "security-advisory",
       "description": "Use when drafting, reviewing, or publishing a security advisory (GHSA, CVE) for a vulnerability in your own project.",
       "source": "./security-advisory",
-      "strict": false,
-      "skills": [
-        "./"
-      ]
-    },
-    {
-      "name": "sharpen",
-      "description": "Use when the user invokes sharpen, or asks to make a task or prompt deeper, not bigger, and rewrite it before running the task.",
-      "source": "./sharpen",
       "strict": false,
       "skills": [
         "./"

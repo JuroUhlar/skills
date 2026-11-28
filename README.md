@@ -96,8 +96,7 @@ Or copy a skill folder into `~/.claude/skills/`. Then run [`setup/install.sh`](s
 ### Tools
 
 * [`edit-notion-page`](edit-notion-page/SKILL.md)
-* [`reframe`](reframe/SKILL.md) teaches the expert terms for what you want to build, borrows vocabulary from neighboring fields, and rewrites your prompt to hand to [`pmode`](pmode/SKILL.md).
-* [`sharpen`](sharpen/SKILL.md) makes a task deeper, not bigger, by naming expert methods, raw source material, and external checks, then rewrites your prompt to hand to [`pmode`](pmode/SKILL.md).
+* [`reframe`](reframe/SKILL.md) upgrades a rough or shallow prompt before running it: maps expert terms and neighboring fields, names practitioner methods, raw source material, and external checks, and rewrites the prompt for [`pmode`](pmode/SKILL.md). Invoke by name.
 * [`council`](council/SKILL.md) asks the other frontier models (Opus, Sol, Neon; `hard` mode: Fable, Astra, Neon, Grok) via Claude and GitHub Copilot, not Codex, for independent second opinions and reports where they agree and differ. Invoke by name.
 * [`browser-tools`](browser-tools/SKILL.md) picks between the built-in browser, `browse` (as the user, with their logins) and `chrome-devtools`, and holds the Chrome profile ids. Its [hook](browser-tools/hooks/browser-first-use.sh) (Claude Code) reminds Claude to load it on the first browser call in a session.
 * [`reflect`](reflect/SKILL.md) mines the current session for durable lessons and routes each to a skill edit or repo backlog item.
