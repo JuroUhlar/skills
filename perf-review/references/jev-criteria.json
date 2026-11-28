@@ -44,13 +44,13 @@
     ]
   },
   "design": {
-    "summary": "Shaped a technical solution: architecture, interfaces, tradeoffs, long-term cost.",
-    "instructions": "Rate only the final message, written by the reviewed person. How well does it shape a technical solution: architecture, data model, interfaces, or approach, with tradeoffs and long-term cost? Who makes the call doesn't matter here, only the quality of the technical thinking.",
+    "summary": "Shaped a technical solution: proposed or weighed an architecture, interface, or approach, and why it is better.",
+    "instructions": "Rate only the final message, written by the reviewed person. How well does it shape a technical solution: architecture, data model, interfaces, or approach? Proposing a better design counts as much as comparing options: naming what is wrong with the current design and the principle that fixes it is a tradeoff argument. Finding a bug's cause, reporting a result, or describing how things work today is not design unless the message proposes how the system should change. Judge the quality of the technical thinking, not the message's length or who makes the call.",
     "criteria": [
       "No technical design content.",
-      "Picks or describes an approach without weighing alternatives.",
-      "Compares approaches and names a concrete tradeoff, such as consistency, migration cost, coupling, or maintenance.",
-      "Lays out a design or architecture with options, evidence, and long-term consequences, settling a contested technical question."
+      "Picks or describes an approach without saying why it is better.",
+      "Names a concrete weakness in a design and proposes an alternative, or compares approaches with a concrete tradeoff such as consistency, migration cost, coupling, or maintenance.",
+      "Proposes or settles an architecture that changes how a system works, with the principles behind it (such as idempotency, a single source of truth, or fewer states) and its long-term consequences."
     ]
   },
   "captain": {
