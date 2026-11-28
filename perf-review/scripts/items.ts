@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readJson, utcDay } from "./common.ts";
+import { prDiff, readJson, utcDay } from "./common.ts";
 import { epochMs, githubFile, isReply, jevCriteria, jiraFile, notionFile, plainSlack, reactionsOn, scoreLine, slackFile, slackNames, slackThreadsFile, threadKey, type JevCriteria, type Pr, type ScoreLine, type Ticket, type Timestamp } from "./records.ts";
 import { parse } from "./schema.ts";
 
@@ -89,7 +89,8 @@ export function prFacts(dir: string, person: string, sameRepo: ReadonlyMap<strin
         const epic = t.ticket.parent ? `under epic ${t.ticket.parent}` : "not under an epic";
         return [`ticket ${k} "${t.ticket.summary}" was ${by}, ${epic}, created ${when(days(pr.created_at, t.ticket.created))}`];
       });
-      out.push(`${pr.repo}#${pr.number} "${pr.title}", opened by ${person} on ${utcDay(pr.created_at)}, +${pr.additions}/-${pr.deletions} lines in ${pr.changed_files} file${pr.changed_files === 1 ? "" : "s"}${about.length ? `; ${about.join("; ")}` : ""}.`);
+      const diff = prDiff(pr);
+      out.push(`${pr.repo}#${pr.number} "${pr.title}", opened by ${person} on ${utcDay(pr.created_at)}, +${diff.additions}/-${diff.deletions} lines in ${pr.changed_files} file${pr.changed_files === 1 ? "" : "s"}${about.length ? `; ${about.join("; ")}` : ""}.`);
     }
     return out;
   };

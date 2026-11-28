@@ -13,7 +13,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { criteriaFloors, DEFAULT_CRITERIA, readCriteria, readScores, STANDOUT_FLOOR, STANDOUT_PERCENT, standouts } from "./items.ts";
 import {
-  AUTOMATED_BRANCH_PREFIXES, AUTOMATED_TITLE_RULE, BOT_LOGINS, automatedReason, earliest, fatal, hoursBetween, inPeriod, isBot, isMain, isNonEmpty, log, median, readJson, utcDay, writeJson, parseSameRepo,
+  AUTOMATED_BRANCH_PREFIXES, AUTOMATED_TITLE_RULE, BOT_LOGINS, automatedReason, earliest, fatal, hoursBetween, inPeriod, isBot, isMain, isNonEmpty, log, median, parseSameRepo, percentile, prDiff, readJson, toDay, utcDay, weekdayHoursBetween, writeJson,
 } from "./common.ts";
 import {
   epochMs, githubFile, highlights as highlightsSchema, reactionsOn, plainSlack, slackNames, slackThreadsFile, type ScoreLine, type SlackThreadsFile, isReply, jiraFile, notionFile, slackFile,
@@ -23,7 +23,7 @@ import {
 
 type Count = [name: string, count: number];
 type Histogram = { buckets: string[]; counts: number[] };
-type DetailRow = { url: string; title: string; at: Timestamp } & Record<string, string | number>;
+type DetailRow = { url: string; title: string; at: Timestamp | "" } & Record<string, string | number>;
 
 export type SourceMetrics = {
   /** Keys come from METRIC_KEYS, so a misspelled metric fails to compile. */
@@ -60,11 +60,13 @@ const countBy = (values: string[]): Count[] => {
   return [...counts].sort((a, b) => b[1] - a[1]);
 };
 
-/** `edges` are bucket lower bounds, ascending; the last bucket is open-ended. */
-export function histogram(values: number[], edges: number[], unit: string): Histogram {
+/** `edges` are bucket lower bounds, ascending; the last bucket is open-ended. Set `continuous` for fractional values like hours. */
+export function histogram(values: number[], edges: number[], unit: string, continuous = false): Histogram {
   const buckets = edges.map((lo, i) => {
     const hi = edges[i + 1];
-    return hi === undefined ? `${lo.toLocaleString("en")}+ ${unit}` : `${lo.toLocaleString("en")}–${(hi - 1).toLocaleString("en")}`;
+    if (hi === undefined) return `${lo.toLocaleString("en")}+ ${unit}`;
+    if (continuous) return lo === 0 ? `<${hi.toLocaleString("en")} ${unit}` : `${lo.toLocaleString("en")}–${hi.toLocaleString("en")} ${unit}`;
+    return `${lo.toLocaleString("en")}–${(hi - 1).toLocaleString("en")}`;
   });
   const counts = edges.map(() => 0);
   for (const v of values) {
@@ -75,6 +77,7 @@ export function histogram(values: number[], edges: number[], unit: string): Hist
 }
 
 const PR_SIZE_EDGES = [0, 10, 50, 100, 250, 500, 1000];
+const REVIEW_HOURS_EDGES = [0, 2, 8, 24, 72];
 
 // GitHub
 
@@ -124,14 +127,19 @@ export function githubMetrics(g: GithubFile, bots: ReadonlySet<string> = new Set
     const all = mySubmitted(p).map((r) => r.at);
     if (!isNonEmpty(all)) return [];
     const first = earliest(all);
-    return inPeriod(first, period) ? [hoursBetween(reviewStart(p, user, first), first)] : [];
+    return inPeriod(first, period) ? [weekdayHoursBetween(reviewStart(p, user, first), first)] : [];
   });
+  const directRequests = myReviews.filter(({ p }) => p.review_requests.some((r) => r.reviewer === user));
   const myCommentsIn = (p: Pr) => commentsBy(p, mine).filter((c) => inPeriod(c.at, period)).length;
-  const truncated = [...authored, ...reviewed].filter((p) => p.truncated.length).length;
+  const truncatedComments = [...authored, ...reviewed].filter((p) => p.truncated.some((t) => t !== "files")).length;
+  const truncatedFiles = [...authored, ...reviewed].filter((p) => p.truncated.includes("files")).length;
   const agentPrs = authored.filter(byAgent).length;
+  const authoredDiffs = authored.map((p) => prDiff(p).lines);
+  const withBodyField = authored.filter((p) => p.body_chars !== null);
 
   const perPr = (total: number, prs: number) => (prs ? Math.round((10 * total) / prs) / 10 : null);
   const per100 = (total: number, prs: number) => (prs ? Math.round((1000 * total) / prs) / 10 : null);
+  const pct = (part: number, total: number) => (total ? Math.round((1000 * part) / total) / 10 : null);
   const changeRequests = (rs: Review[], who: (a: Actor) => boolean) => rs.filter((r) => r.state === "CHANGES_REQUESTED" && who(r)).length;
 
   return {
@@ -139,13 +147,19 @@ export function githubMetrics(g: GithubFile, bots: ReadonlySet<string> = new Set
       merged_prs: authored.length,
       comments_per_pr: perPr(authored.reduce((n, p) => n + received(p).length, 0), authored.length),
       changes_requested_per_100_prs: per100(authored.reduce((n, p) => n + changeRequests(p.reviews, (a) => human(a) && !mine(a)), 0), authored.length),
-      median_pr_diff_lines: median(authored.map((p) => p.additions + p.deletions)),
-      median_hours_to_merge: median(authored.map((p) => hoursBetween(p.ready_for_review_at[0] ?? p.created_at, p.merged_at))),
+      median_pr_diff_lines: median(authoredDiffs),
+      p90_pr_diff_lines: percentile(authoredDiffs, 0.9),
+      pr_description_pct: withBodyField.length ? pct(withBodyField.filter((p) => (p.body_chars ?? 0) > 0).length, withBodyField.length) : null,
+      median_hours_to_merge: median(authored.map((p) => weekdayHoursBetween(p.ready_for_review_at[0] ?? p.created_at, p.merged_at))),
       repos_contributed: new Set(authored.map((p) => p.repo)).size,
       reviewed_prs: myReviews.length,
+      direct_review_requests: directRequests.length,
+      people_requesting_your_review: new Set(directRequests.map(({ p }) => p.author.login)).size,
       review_comments_per_pr: perPr(myReviews.reduce((n, { p }) => n + myCommentsIn(p), 0), myReviews.length),
       changes_requested_by_you_per_100_prs: per100(myReviews.reduce((n, { rs }) => n + changeRequests(rs, mine), 0), myReviews.length),
       median_hours_to_first_review: median(reviewHours),
+      p90_hours_to_first_review: percentile(reviewHours, 0.9),
+      reviewed_within_24h_pct: pct(reviewHours.filter((h) => h <= 24).length, reviewHours.length),
       people_reviewed: new Set(myReviews.map(({ p }) => p.author.login)).size,
     },
     monthly: {
@@ -157,15 +171,19 @@ export function githubMetrics(g: GithubFile, bots: ReadonlySet<string> = new Set
       "Repos (PRs you reviewed)": countBy(myReviews.map(({ p }) => p.repo)),
       "Authors you reviewed": countBy(myReviews.map(({ p }) => p.author.login ?? "(deleted)")),
     },
-    histograms: { "PR size (lines added plus deleted)": histogram(authored.map((p) => p.additions + p.deletions), PR_SIZE_EDGES, "lines") },
+    histograms: {
+      "PR size (lines added plus deleted, excl. lockfiles)": histogram(authoredDiffs, PR_SIZE_EDGES, "lines"),
+      "Review turnaround (weekday hours to first review)": histogram(reviewHours, REVIEW_HOURS_EDGES, "h", true),
+    },
     details: {
-      "merged PRs": authored.map((p) => ({ url: p.url, title: p.title, at: p.merged_at, repo: p.repo.split("/")[1] ?? p.repo, lines: p.additions + p.deletions, comments: received(p).length })),
-      "PRs reviewed": myReviews.map(({ p, first }) => ({ url: p.url, title: p.title, at: first, author: p.author.login ?? "(deleted)", lines: p.additions + p.deletions, "your comments": myCommentsIn(p) })),
+      "merged PRs": authored.map((p) => ({ url: p.url, title: p.title, at: p.merged_at, repo: p.repo.split("/")[1] ?? p.repo, lines: prDiff(p).lines, comments: received(p).length })),
+      "PRs reviewed": myReviews.map(({ p, first }) => ({ url: p.url, title: p.title, at: first, author: p.author.login ?? "(deleted)", lines: prDiff(p).lines, "your comments": myCommentsIn(p) })),
       "automated PRs left out of the numbers": [...excluded.values()],
     },
     caveats: [
       ...(agentPrs ? [`${agentPrs} merged PRs were opened by a coding agent on your behalf and are counted as yours.`] : []),
-      ...(truncated ? [`${truncated} PRs hit a GraphQL page limit, so their comment counts are lower bounds.`] : []),
+      ...(truncatedComments ? [`${truncatedComments} PRs hit a GraphQL page limit, so their comment counts are lower bounds.`] : []),
+      ...(truncatedFiles ? [`${truncatedFiles} PRs changed more than 100 files, so lockfiles beyond the first 100 may still be in their diff size.`] : []),
     ],
   };
 }
@@ -199,11 +217,31 @@ export function slackMetrics(s: SlackFile, threads: SlackThreadsFile | null = nu
       emoji: Object.entries(r).filter(([k]) => reactionGroup(k) === group).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `:${k}: ${n}`).join(" ") }));
   const skipped = Object.entries(s.skipped_non_public);
   const skippedTotal = skipped.reduce((n, [, v]) => n + v, 0);
+  let mentionsReceived: number | null = null;
+  let peopleMentioning: number | null = null;
+  if (threads) {
+    const mentionRe = new RegExp(`<@${s.user_id}(?:\\|[^>]*)?>`);
+    const mentioners = new Set<string>();
+    let countMentions = 0;
+    for (const thread of Object.values(threads.threads)) {
+      for (const t of thread) {
+        if (!t.user_id || t.user_id === s.user_id || !mentionRe.test(t.text)) continue;
+        const day = toDay(new Date(Number(t.ts) * 1000));
+        if (day < s.period.from || day > s.period.to) continue;
+        countMentions++;
+        mentioners.add(t.user_id);
+      }
+    }
+    mentionsReceived = countMentions;
+    peopleMentioning = mentioners.size;
+  }
   return {
     metrics: {
       messages: msgs.length,
       threads_started_per_100_messages: msgs.length ? Math.round((1000 * msgs.filter((m) => !isReply(m)).length) / msgs.length) / 10 : null,
       active_channels: new Set(msgs.map((m) => m.channel_id)).size,
+      mentions_received: mentionsReceived,
+      people_mentioning_you: peopleMentioning,
       appreciation_per_100_messages: per100("appreciation"),
       laughs_per_100_messages: per100("laugh"),
     },
@@ -246,7 +284,11 @@ export function jiraMetrics(j: JiraFile): SourceMetrics {
       tickets_implemented: monthly(impl, j.period, (t) => t.resolved),
       tickets_reported: monthly(reported, j.period, (t) => t.created),
     },
-    lists: { "Jira tickets by type": countBy(impl.map((t) => t.type ?? "(none)")) },
+    lists: {
+      "Jira tickets implemented by type": countBy(impl.map((t) => t.type ?? "(none)")),
+      "Jira tickets reported by type": countBy(reported.map((t) => t.type ?? "(none)")),
+      "Jira tickets reported by project": countBy(reported.map((t) => t.project ?? "(none)")),
+    },
     details: {
       "Jira tickets implemented": impl.map((t) => ({ url: t.url, title: `${t.key} ${t.summary}`, at: t.resolved, type: t.type ?? "" })),
       "Jira tickets reported": reported.map((t) => ({ url: t.url, title: `${t.key} ${t.summary}`, at: t.created, type: t.type ?? "", status: t.status ?? "" })),
@@ -264,24 +306,33 @@ export function jiraMetrics(j: JiraFile): SourceMetrics {
 export function notionMetrics(n: NotionFile): SourceMetrics {
   return {
     metrics: { notion_pages_created: n.pages_created.length, notion_comments: n.comments.length },
-    caveats: n.method ? [`Notion: ${n.method}`] : [],
+    details: {
+      "Notion pages created": n.pages_created.map((p) => ({
+        url: p.url, title: p.title || "(untitled)", at: p.last_edited ?? "", path: p.path || "(shared)",
+      })),
+    },
+    caveats: [
+      ...(n.skipped_private ? [`Notion excluded ${n.skipped_private} private pages.`] : []),
+      ...(n.method ? [`Notion: ${n.method}`] : []),
+    ],
   };
 }
 
 // Report
 
 const METRIC_KEYS = [
-  "merged_prs", "comments_per_pr", "changes_requested_per_100_prs", "median_pr_diff_lines", 
-  "median_hours_to_merge", "repos_contributed", "reviewed_prs", "review_comments_per_pr", "changes_requested_by_you_per_100_prs",
-  "median_hours_to_first_review", "people_reviewed",
-  "messages", "threads_started_per_100_messages", "active_channels", "appreciation_per_100_messages", "laughs_per_100_messages",
+  "merged_prs", "comments_per_pr", "changes_requested_per_100_prs", "median_pr_diff_lines", "p90_pr_diff_lines",
+  "pr_description_pct", "median_hours_to_merge", "repos_contributed",
+  "reviewed_prs", "direct_review_requests", "people_requesting_your_review", "review_comments_per_pr", "changes_requested_by_you_per_100_prs",
+  "median_hours_to_first_review", "p90_hours_to_first_review", "reviewed_within_24h_pct", "people_reviewed",
+  "messages", "threads_started_per_100_messages", "active_channels", "mentions_received", "people_mentioning_you", "appreciation_per_100_messages", "laughs_per_100_messages",
   "tickets_implemented", "median_days_to_done", "tickets_reported",
   "notion_pages_created", "notion_comments",
 ] as const;
 type MetricKey = (typeof METRIC_KEYS)[number];
 
 /** How a metric reads in the report. `better` colors the change; "neutral" leaves it gray when either direction can be good. */
-export type MetricInfo = { name: string; def: string; better: "higher" | "lower" | "neutral"; more?: string[] };
+export type MetricInfo = { name: string; def: string; better: "higher" | "lower" | "neutral"; unit?: "%"; more?: string[] };
 
 /** Definitions shown under each metric, with exclusions in `more`. Built from the same constants the filters use. */
 /** Rules every metric of a source shares, shown once under the source's heading. */
@@ -295,7 +346,8 @@ export function sourceInfo(org: string | null, bots: ReadonlySet<string>, sameRe
       "A comment is a conversation comment, an inline code comment, or the text of a submitted review. GitHub wraps each inline reply in an empty review; that counts once, as the inline comment.",
       "Your PRs: PRs you authored that merged in the period. Closed-unmerged and still-open PRs don't count.",
       "Your reviews: other people's PRs where you submitted a review (approve, request changes, or comment) in the period; unsubmitted drafts don't count. Your review date decides the period, not the merge date.",
-      "Hours are wall-clock time, including nights, weekends, and holidays.",
+      "PR diff sizes leave out dependency lockfiles (package-lock.json, yarn.lock, pnpm-lock.yaml, Cargo.lock, go.sum, and similar).",
+      "Hours count weekdays only (Mon–Fri UTC), so weekends don't inflate merge or review turnaround.",
       ...(sameRepo.size ? [`Counted as one repo (moved or replaced, passed with --same-repo): ${[...sameRepo].map(([a, b]) => `${a} as ${b}`).join(", ")}.`] : []),
     ],
     slack: [
@@ -304,7 +356,7 @@ export function sourceInfo(org: string | null, bots: ReadonlySet<string>, sameRe
       "Days are UTC.",
     ],
     jira: ["Days are UTC."],
-    notion: ["As far as Notion search finds them; search shows only a page's latest edit time."],
+    notion: ["Only teamspace and shared pages count; private pages and personal Home views are excluded. Search shows only a page's latest edit time."],
   };
 }
 
@@ -316,34 +368,46 @@ export function metricInfo(): Record<MetricKey, MetricInfo> {
       more: ["Most PRs merge with a bare approval, so an average, not a median (which would be 0).", "Your own comments don't count."] },
     changes_requested_per_100_prs: { name: "Change requests per 100 PRs", def: "Reviews from others that requested changes, per 100 merged PRs.", better: "lower",
       more: ["Each change request counts, so a PR sent back twice counts twice. A dismissed change request doesn't count: GitHub reports it as dismissed, the same as a dismissed approval."] },
-    median_pr_diff_lines: { name: "Median PR size (lines)", def: "Lines added plus deleted per merged PR. Smaller PRs are easier to review.", better: "lower" },
-    median_hours_to_merge: { name: "Median hours to merge", def: "From ready for review to merge.", better: "lower",
+    median_pr_diff_lines: { name: "Median PR size (lines)", def: "Lines added plus deleted per merged PR, excluding lockfiles. Smaller PRs are easier to review.", better: "lower" },
+    p90_pr_diff_lines: { name: "p90 PR size (lines)", def: "90th percentile merged PR size, excluding lockfiles. Shows whether large PRs are creeping in.", better: "lower" },
+    pr_description_pct: { name: "PRs with a description", def: "Share of merged PRs with a non-empty description.", better: "higher", unit: "%",
+      more: ["HTML comments (such as untouched PR template placeholders) are stripped before checking.", "Blank for github.json files collected before body_chars was recorded."] },
+    median_hours_to_merge: { name: "Median hours to merge", def: "Weekday hours from ready for review to merge.", better: "lower",
       more: ["Starts when the PR left draft, or when it was opened if it never was a draft."] },
     repos_contributed: { name: "Repos with merged PRs", def: "Distinct repos where your PRs merged.", better: "higher" },
     reviewed_prs: { name: "PRs reviewed", def: "Other people's PRs you reviewed in the period.", better: "higher" },
+    direct_review_requests: { name: "Direct review requests", def: "PRs you reviewed where you were explicitly requested as a reviewer.", better: "higher",
+      more: ["Excludes team-wide requests and unrequested reviews."] },
+    people_requesting_your_review: { name: "Authors who requested your review", def: "Distinct PR authors who explicitly requested you as a reviewer.", better: "higher" },
     review_comments_per_pr: { name: "Your comments per reviewed PR", def: "Average comments you wrote per PR you reviewed.", better: "neutral",
       more: ["More can mean deeper review or more nitpicking, so the change isn't colored.", "Only comments written in the period."] },
     changes_requested_by_you_per_100_prs: { name: "Your change requests per 100 reviewed PRs", def: "Reviews you submitted as request changes, per 100 PRs you reviewed.", better: "neutral",
       more: ["Each change request counts. Depends as much on the PRs as on you, so the change isn't colored."] },
-    median_hours_to_first_review: { name: "Median hours to first review", def: "From when a PR was ready for you to your first review.", better: "lower",
+    median_hours_to_first_review: { name: "Median hours to first review", def: "Weekday hours from when a PR was ready for you to your first review.", better: "lower",
       more: ["Starts when the PR left draft (or was opened), or later if you were asked directly after that."] },
+    p90_hours_to_first_review: { name: "p90 hours to first review", def: "90th percentile weekday hours to first review. Shows the slow tail a median hides.", better: "lower" },
+    reviewed_within_24h_pct: { name: "Reviewed within 24 weekday hours", def: "Share of first reviews submitted within 24 weekday hours.", better: "higher", unit: "%" },
     people_reviewed: { name: "People reviewed", def: "Distinct PR authors you reviewed.", better: "higher" },
     messages: { name: "Slack messages", def: "Your messages in public channels.", better: "neutral" },
     threads_started_per_100_messages: { name: "Slack threads started per 100 messages", def: "How often you start a conversation rather than reply in one.", better: "higher",
       more: ["A thread start is a top-level message in a channel; everything else is a reply."] },
+    active_channels: { name: "Slack channels active in", def: "Distinct public channels you posted in.", better: "higher" },
+    mentions_received: { name: "Slack @mentions received", def: "Messages from colleagues that @mentioned you in public threads you participated in.", better: "neutral",
+      more: ["More can mean people seek your input or that something you own needed attention, so the change isn't colored.", "Needs collect-slack-threads.ts for the period; blank without it.", "Mentions in threads you never replied to aren't collected."] },
+    people_mentioning_you: { name: "People who @mentioned you", def: "Distinct colleagues who @mentioned you in public threads you participated in.", better: "neutral",
+      more: ["More can mean broader cross-team reach or more people hitting issues in your area, so the change isn't colored.", "Needs collect-slack-threads.ts for the period; blank without it."] },
     appreciation_per_100_messages: { name: "Appreciation reactions per 100 messages", def: "Thanks, 🙌, 🎉, 🔥, 👍 and similar reactions from others on your public messages.", better: "higher",
       more: ["Each person's reaction counts once per emoji; your own reactions don't count.", "Acknowledgements (👀 ✅) and votes (➕ 1️⃣ 🅱️) don't count.", "Matched by emoji name, so custom emoji like :thankyou: count.", "Needs collect-slack-threads.ts for the period; blank without it."] },
     laughs_per_100_messages: { name: "Laugh reactions per 100 messages", def: "😂, 🤣, 😄 and similar reactions from others on your public messages.", better: "higher",
       more: ["Each person's reaction counts once per emoji; your own reactions don't count.", "Needs collect-slack-threads.ts for the period; blank without it."] },
-    active_channels: { name: "Slack channels active in", def: "Distinct public channels you posted in.", better: "higher" },
     tickets_implemented: { name: "Jira tickets implemented", def: "Done tickets assigned to you, resolved in the period.", better: "higher",
       more: [`Resolutions ${NOT_DONE_RULE} don't count.`, "Uses the current assignee: a ticket you finished that was later reassigned counts for the new assignee."] },
     median_days_to_done: { name: "Median days in progress to done", def: "From when work started on a ticket you implemented to when it was resolved.", better: "lower",
       more: ["Starts at the ticket's first move into an In Progress status, so backlog time doesn't count. Includes review and deployment statuses after that.",
         `A ticket that went to Done without an In Progress status (a quick task or a backlog cleanup) counts as ${NO_START_HOURS} hours; the data notes say how many.`] },
     tickets_reported: { name: "Jira tickets reported", def: "Tickets you created in the period, in any status.", better: "higher" },
-    notion_pages_created: { name: "Notion pages created", def: "Pages you created in the period.", better: "higher" },
-    notion_comments: { name: "Notion comments", def: "Your comments in the period.", better: "neutral", more: ["Only comments on pages you created or edited; comments elsewhere are missed."] },
+    notion_pages_created: { name: "Notion pages created", def: "Teamspace and shared pages you created in the period.", better: "higher" },
+    notion_comments: { name: "Notion comments", def: "Your comments in the period.", better: "neutral", more: ["Only comments on teamspace or shared pages you created or edited; comments elsewhere are missed."] },
   };
 }
 
@@ -366,24 +430,26 @@ export type Report = {
 
 export type ScoredItem = Pick<ScoreLine, "url" | "where" | "at" | "text"> & { score: number };
 /** `about`: each criterion's summary from jev-criteria.json, for readers. */
-export type ScoreSummary = { scored: number; strong: Record<string, number>; top: Record<string, ScoredItem[]>; about: Record<string, string>; criteria_url?: string };
+export type ScoreSummary = { scored: number; strong: Record<string, number>; top: Record<string, ScoredItem[]>; about: Record<string, string>; criteria_url?: string; monthly?: Record<string, number[]> };
 
 const PREVIEW_CHARS = 280;
 const preview = (t: string) => (t.length > PREVIEW_CHARS ? `${t.slice(0, PREVIEW_CHARS)}…` : t);
 
-export function summarizeScores(lines: ScoreLine[], topN = Infinity, about: Record<string, string> = {}, floors: Readonly<Record<string, number>> = {}, criteriaUrl?: string): ScoreSummary {
+export function summarizeScores(lines: ScoreLine[], topN = Infinity, about: Record<string, string> = {}, floors: Readonly<Record<string, number>> = {}, criteriaUrl?: string, period?: Period): ScoreSummary {
   const criteria = [...new Set(lines.flatMap((l) => Object.keys(l.scores)))];
   const strong: Record<string, number> = {};
   const top: Record<string, ScoredItem[]> = {};
+  const byMonth: Record<string, number[]> = {};
   const standMap = standouts(lines, STANDOUT_PERCENT, STANDOUT_FLOOR, floors);
   for (const k of criteria) {
     const standLines = lines.filter((l) => standMap.get(l.id)?.includes(k));
     strong[k] = standLines.length;
+    if (period) byMonth[k] = monthly(standLines, period, (l) => l.at);
     const pool = Number.isFinite(topN) ? lines : standLines;
     const scored = pool.map((l) => ({ url: l.url, where: l.where, at: l.at, text: preview(l.text), score: l.scores[k] ?? 0 }));
     top[k] = scored.sort((a, b) => b.score - a.score).slice(0, topN);
   }
-  return { scored: lines.length, strong, top, about, ...(criteriaUrl ? { criteria_url: criteriaUrl } : {}) };
+  return { scored: lines.length, strong, top, about, ...(criteriaUrl ? { criteria_url: criteriaUrl } : {}), ...(period ? { monthly: byMonth } : {}) };
 }
 
 /** Rename repos so a moved or replaced repo counts as one. Names without an org get the file's org. */
@@ -429,7 +495,7 @@ export function build(dir: string, { bots = new Set(), sameRepo = new Map() }: B
   const lines = readScores(dir);
   if (lines.length) {
     const criteria = readCriteria();
-    report.scores = summarizeScores(lines, Infinity, Object.fromEntries(Object.entries(criteria).map(([k, c]) => [k, c.summary])), criteriaFloors(criteria), pathToFileURL(DEFAULT_CRITERIA).href);
+    report.scores = summarizeScores(lines, Infinity, Object.fromEntries(Object.entries(criteria).map(([k, c]) => [k, c.summary])), criteriaFloors(criteria), pathToFileURL(DEFAULT_CRITERIA).href, report.periods.current);
   }
   return report;
 }

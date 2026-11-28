@@ -24,7 +24,12 @@ td details summary{margin:4px 0 0;font-size:13px}tr.src details{font-weight:400}
 .hl-tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
 .hl-why{margin:0 0 8px;max-width:85ch;line-height:1.5}
 .hl-links{font-size:13px;color:var(--text-secondary);display:flex;flex-wrap:wrap;gap:4px 14px}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.pill{cursor:pointer;font:inherit;font-size:12.5px;line-height:1.4;padding:3px 10px;border-radius:99px;background:var(--surface-1);border:1px solid var(--border);color:var(--text-secondary)}
+.pill:hover{border-color:var(--series-1);color:var(--text-primary)}
+.pill.active{background:var(--series-1);border-color:var(--series-1);color:#fff}
 .score-row{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.standout-chart{margin-bottom:16px}
 .tag{display:inline-block;font-size:12px;line-height:1.4;padding:1px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--border);color:var(--text-secondary)}
 details summary{cursor:pointer;color:var(--text-secondary);margin:8px 0}details.card>summary{margin:0;color:var(--text-primary)}details.card[open]>summary{margin-bottom:8px}.warn{color:var(--text-secondary);font-size:13px}
 </style></head><body><main id="app"></main>
@@ -33,7 +38,7 @@ const {m} = __DATA__;
 const info = (k) => m.info[k] || {name: k, def: '', better: 'neutral', more: []};
 const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt = (v) => v == null ? '–' : (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(1));
+const fmt = (v, unit) => v == null ? '–' : unit === '%' ? `${v.toFixed(1)}%` : (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(1));
 const cur = m.periods.current || {}, prev = m.periods.previous || {};
 const app = document.getElementById('app');
 app.append($(`<h1>Performance review</h1><p class="sub">${esc(cur.from)} to ${esc(cur.to)}, compared with ${esc(prev.from || 'n/a')} to ${esc(prev.to || 'n/a')}${m.github_org ? ` · GitHub org ${esc(m.github_org)}` : ''}</p>`));
@@ -50,17 +55,24 @@ for (const [src, per] of Object.entries(m.sources)) {
   const keys = Object.keys((per.current || per.previous).metrics);
   for (const k of keys) {
     const c = per.current?.metrics[k], p = per.previous?.metrics[k];
+    const {name, def, unit, better: dir, more = []} = info(k);
     let delta = '–', cls = 'flat';
-    if (c != null && p != null && p !== 0) {
-      const pct = (c - p) / Math.abs(p) * 100;
-      const better = info(k).better === 'lower' ? pct < 0 : pct > 0;
-      cls = Math.abs(pct) < 5 || info(k).better === 'neutral' ? 'flat' : better ? 'up' : 'down';
-      // "+237%" reads worse than "3.4×" for big jumps, so show increases of 2× or more as a multiple.
-      delta = c / p >= 2 ? `${(c / p).toFixed(1)}×` : `${pct > 0 ? '+' : ''}${pct.toFixed(0)}%`;
+    if (c != null && p != null) {
+      if (unit === '%') {
+        const diff = c - p;
+        const good = dir === 'lower' ? diff < 0 : diff > 0;
+        cls = Math.abs(diff) < 2 || dir === 'neutral' ? 'flat' : good ? 'up' : 'down';
+        delta = `${diff > 0 ? '+' : ''}${diff.toFixed(1)} pp`;
+      } else if (p !== 0) {
+        const pct = (c - p) / Math.abs(p) * 100;
+        const good = dir === 'lower' ? pct < 0 : pct > 0;
+        cls = Math.abs(pct) < 5 || dir === 'neutral' ? 'flat' : good ? 'up' : 'down';
+        // "+237%" reads worse than "3.4×" for big jumps, so show increases of 2× or more as a multiple.
+        delta = c / p >= 2 ? `${(c / p).toFixed(1)}×` : `${pct > 0 ? '+' : ''}${pct.toFixed(0)}%`;
+      }
     }
-    const {name, def, more = []} = info(k);
     const what = more.length ? `<details><summary>What counts</summary><ul>${more.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : '';
-    rows += `<tr><td>${esc(name)}<span class="def">${esc(def)}</span>${what}</td><td class="num">${fmt(p)}</td><td class="num">${fmt(c)}</td><td class="num ${cls}">${delta}</td></tr>`;
+    rows += `<tr><td>${esc(name)}<span class="def">${esc(def)}</span>${what}</td><td class="num">${fmt(p, unit)}</td><td class="num">${fmt(c, unit)}</td><td class="num ${cls}">${delta}</td></tr>`;
   }
 }
 app.append($(`<h2>Numbers</h2><div class="card"><table><thead><tr><th>Metric</th><th class="num">Previous</th><th class="num">Current</th><th class="num">Change</th></tr></thead><tbody>${rows}</tbody></table><p class="warn">Green means better, red worse. Gray means a small change, or a metric where either direction can be good.</p></div>`));
@@ -70,9 +82,10 @@ const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v
 const monthLabels = (from, n) => { const d = new Date(from + 'T00:00:00Z'); return Array.from({length: n}, (_, i) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + i, 1)).toLocaleString('en', {month: 'short', timeZone: 'UTC'})); };
 const charts = [];
 const pct = (v) => `${v < 1 && v > 0 ? v.toFixed(1) : Math.round(v)}%`;
-/** spec: {title, labels, prev, cur, horizontal?, share?: {prevCounts, curCounts, unit}, height?} */
+/** spec: {title, subtitle?, labels, prev?, cur?, stacked?: {name, data, color}[], horizontal?, share?: {prevCounts, curCounts, unit}, height?, cardClass?} */
 function chartCard(grid, spec) {
-  const box = $(`<div class="card"><strong>${esc(spec.title)}</strong><div class="chart" role="img" aria-label="${esc(spec.title)}, previous and current period" style="height:${spec.height || 260}px"></div></div>`);
+  const sub = spec.subtitle ? `<div class="warn">${esc(spec.subtitle)}</div>` : '';
+  const box = $(`<div class="card${spec.cardClass ? ' ' + spec.cardClass : ''}"><strong>${esc(spec.title)}</strong>${sub}<div class="chart" role="img" aria-label="${esc(spec.title)}" style="height:${spec.height || 260}px"></div></div>`);
   spec.el = box.querySelector('.chart');
   grid.append(box);
   charts.push(spec);
@@ -86,9 +99,12 @@ function draw() {
       if (window.ResizeObserver) new ResizeObserver(() => ch.obj?.resize()).observe(ch.el);
     }
     const radius = ch.horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0];
-    const series = [];
-    if (ch.prev) series.push({name: 'Previous', type: 'bar', data: ch.prev, barMaxWidth: 18, itemStyle: {color: prevColor, borderRadius: radius}});
-    series.push({name: 'Current', type: 'bar', data: ch.cur, barMaxWidth: 18, itemStyle: {color: curColor, borderRadius: radius}});
+    const series = ch.stacked
+      ? ch.stacked.map((s) => ({name: s.name, type: 'bar', stack: 'total', data: s.data, barMaxWidth: 28, itemStyle: {color: s.color}}))
+      : [
+          ...(ch.prev ? [{name: 'Previous', type: 'bar', data: ch.prev, barMaxWidth: 18, itemStyle: {color: prevColor, borderRadius: radius}}] : []),
+          {name: 'Current', type: 'bar', data: ch.cur, barMaxWidth: 18, itemStyle: {color: curColor, borderRadius: radius}},
+        ];
     const valueAxis = {
       type: 'value', minInterval: ch.share ? undefined : 1,
       splitLine: {lineStyle: {color: gridColor}},
@@ -101,7 +117,7 @@ function draw() {
     };
     ch.obj.setOption({
       animation: false,
-      grid: {left: 8, right: 16, top: 34, bottom: 8, containLabel: true},
+      grid: {left: 8, right: 16, top: ch.stacked ? 42 : 34, bottom: 8, containLabel: true},
       legend: {top: 4, textStyle: {color: textPrimary}, itemWidth: 12, itemHeight: 12},
       tooltip: {
         trigger: 'axis', confine: true,
@@ -118,6 +134,10 @@ function draw() {
             const dot = `<span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${esc(p.color)};margin-right:6px"></span>`;
             return `<div>${dot}${esc(p.seriesName)}: <strong>${val}</strong></div>`;
           }).join('');
+          if (ch.stacked) {
+            const sum = list.reduce((n, p) => n + Number(p.value || 0), 0);
+            return head + rows + `<div style="border-top:1px solid ${border};margin-top:4px;padding-top:4px">Total: <strong>${sum.toLocaleString()}</strong></div>`;
+          }
           return head + rows;
         },
       },
@@ -158,7 +178,10 @@ function shareSpec(title, prevPairs, curPairs, unit, topN = 10) {
   return {title, labels, prev: prevPairs.length ? toShare(prevCounts, tp) : null, cur: toShare(curCounts, tc),
     share: {prevCounts, curCounts, unit}, horizontal: true, height: 70 + 34 * labels.length};
 }
-const UNITS = {'Repos (your merged PRs)': 'PRs', 'Repos (PRs you reviewed)': 'PRs', 'Authors you reviewed': 'PRs', 'Slack channels': 'messages', 'Jira tickets by type': 'tickets'};
+const UNITS = {
+  'Repos (your merged PRs)': 'PRs', 'Repos (PRs you reviewed)': 'PRs', 'Authors you reviewed': 'PRs', 'Slack channels': 'messages',
+  'Jira tickets implemented by type': 'tickets', 'Jira tickets reported by type': 'tickets', 'Jira tickets reported by project': 'tickets', 'Jira tickets by type': 'tickets',
+};
 const breakdowns = [], histos = [];
 for (const per of Object.values(m.sources)) {
   for (const title of new Set([...Object.keys(per.current?.lists || {}), ...Object.keys(per.previous?.lists || {})]))
@@ -177,13 +200,13 @@ if (breakdowns.length) {
   app.append($(`<h2>Where the work went</h2><p class="sub">Share of each year's total. Hover a bar for counts.</p><div class="grid wide" id="breakdowns"></div>`));
   for (const b of breakdowns) chartCard(document.getElementById('breakdowns'), b);
 }
-if (window.echarts) { draw(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw); }
 
 // Only http(s) links, so a crafted URL in a data file can't run script.
 const safeUrl = (u) => /^https?:\/\//i.test(String(u)) ? u : '#';
 const link = (url, text) => `<a href="${esc(safeUrl(url))}" target="_blank" rel="noopener">${esc(text)}</a>`;
 
-// Jev scores: all standout messages per criterion, collapsed by default, showing the top 10 with a toggle for the rest.
+// Jev scores: stacked monthly standouts chart + all standout messages per criterion, collapsed by default.
+const CATEGORY_COLORS = ['#257de0', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899', '#84cc16'];
 if (m.scores && m.scores.scored) {
   const clipText = (t) => t.length > 280 ? `${t.slice(0, 280)}…` : t;
   const renderScore = (s) => `<div class="hl"><div class="score-row"><span class="tag">${s.score.toFixed(1)}</span>${link(s.url, `${s.where}, ${String(s.at).slice(0, 10)}`)}</div><div class="warn">${esc(clipText(s.text))}</div></div>`;
@@ -197,12 +220,43 @@ if (m.scores && m.scores.scored) {
       : first.map(renderScore).join('') + (rest.length ? `<details><summary>Show remaining ${rest.length} standouts</summary>${rest.map(renderScore).join('')}</details>` : '');
     return `<details class="card"><summary><strong>${esc(k)}</strong> <span class="warn">${m.scores.strong[k]} standouts</span>${m.scores.about?.[k] ? `<div class="warn">${esc(m.scores.about[k])}</div>` : ''}</summary>${body}</details>`;
   }).join('');
-  app.append($(`<h2>Scored messages</h2><p class="sub"><a href="https://docs.typesafe.ai/primitives/score.md" target="_blank" rel="noopener">Jev</a> scored ${m.scores.scored.toLocaleString()} Slack messages and Notion comments, each with its thread. A standout is in the top 5% for its criterion and meets its minimum score.${criteriaLink} Expand any criterion to inspect its standouts.</p><div class="grid wide">${cards}</div>`));
+  app.append($(`<h2>Scored messages</h2><p class="sub"><a href="https://docs.typesafe.ai/primitives/score.md" target="_blank" rel="noopener">Jev</a> scored ${m.scores.scored.toLocaleString()} Slack messages and Notion comments, each with its thread. A standout is in the top 5% for its criterion and meets its minimum score.${criteriaLink} Expand any criterion to inspect its standouts.</p><div id="standout-monthly"></div><div class="grid wide">${cards}</div>`));
+  const sm = m.scores.monthly;
+  if (sm && cur.from) {
+    const keys = Object.keys(sm);
+    const len = keys.length ? sm[keys[0]].length : 0;
+    if (len) {
+      chartCard(document.getElementById('standout-monthly'), {
+        title: 'Standouts by month',
+        subtitle: 'Color-coded by criterion. A message can stand out in more than one; click a legend item to filter.',
+        labels: monthLabels(cur.from, len),
+        stacked: keys.map((k, i) => ({name: k, data: sm[k], color: CATEGORY_COLORS[i % CATEGORY_COLORS.length]})),
+        height: 280,
+        cardClass: 'standout-chart',
+      });
+    }
+  }
 }
 
-// Highlights
+if (window.echarts) { draw(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw); }
+
+// Highlights with interactive tag filter pills
 if (m.highlights.length) {
-  app.append($(`<h2>Highlights</h2><p class="sub">LLM-extracted and summarized from all scored standout messages above, grouped into one entry per effort.</p><div class="card">${m.highlights.map(h => `<div class="hl"><div class="hl-head"><span class="hl-title">${esc(h.title)}</span><span class="hl-date">${esc(h.at)}</span></div><div class="hl-tags">${h.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div><p class="hl-why">${esc(h.why)}</p><div class="hl-links">${h.links.map(l => link(l.url, l.label || l.url)).join('')}</div></div>`).join('')}</div>`));
+  const tagCounts = new Map();
+  for (const h of m.highlights) for (const t of h.tags) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+  const sortedTags = [...tagCounts].sort((a, b) => b[1] - a[1]);
+  const pills = [`<button type="button" class="pill active" data-tag="">All (${m.highlights.length})</button>`, ...sortedTags.map(([t, n]) => `<button type="button" class="pill" data-tag="${esc(t)}">${esc(t)} (${n})</button>`)].join('');
+  const listHtml = m.highlights.map(h => `<div class="hl" data-tags="${esc(h.tags.join(' '))}"><div class="hl-head"><span class="hl-title">${esc(h.title)}</span><span class="hl-date">${esc(h.at)}</span></div><div class="hl-tags">${h.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div><p class="hl-why">${esc(h.why)}</p><div class="hl-links">${h.links.map(l => link(l.url, l.label || l.url)).join('')}</div></div>`).join('');
+  app.append($(`<h2>Highlights</h2><p class="sub">LLM-extracted and summarized from all scored standout messages above, grouped into one entry per effort.</p><div class="filters" id="hl-filters">${pills}</div><div class="card" id="hl-list">${listHtml}</div>`));
+  const filters = document.getElementById('hl-filters');
+  const hlItems = [...document.querySelectorAll('#hl-list .hl')];
+  filters.addEventListener('click', (e) => {
+    const btn = e.target.closest('button.pill');
+    if (!btn) return;
+    const tag = btn.dataset.tag;
+    for (const b of filters.querySelectorAll('button.pill')) b.classList.toggle('active', b === btn);
+    for (const el of hlItems) el.style.display = !tag || el.dataset.tags.split(' ').includes(tag) ? '' : 'none';
+  });
 }
 
 // Detail lists: rows are {url, title, at, ...extra columns}, newest first.

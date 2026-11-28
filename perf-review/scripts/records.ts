@@ -66,7 +66,9 @@ export const review: Schema<Review> = (v, p) => {
   return r.at === null ? fail(`${p}.at`, "a timestamp on a submitted review", r.at) : { ...base, state: r.state, at: r.at };
 };
 
-export const truncation = literal("comments", "reviews", "review_threads", "thread_comments", "timeline");
+export const truncation = literal("comments", "reviews", "review_threads", "thread_comments", "timeline", "files");
+export const prFile = object({ path: string, additions: number, deletions: number });
+export type PrFile = Infer<typeof prFile>;
 
 const prFields = {
   repo: string,
@@ -83,6 +85,10 @@ const prFields = {
   changed_files: number,
   head_ref: string,
   labels: array(string),
+  /** Length of the PR description after stripping HTML comments; null for files collected before this field. */
+  body_chars: withDefault(nullable(number), () => null),
+  /** Per-file line counts so build-report can exclude lockfiles without re-collecting. */
+  files: withDefault(array(prFile), () => []),
   ready_for_review_at: array(timestamp),
   review_requests: array(object({ reviewer: nullable(string), type: nullable(string), at: timestamp })),
   reviews: array(review),
@@ -294,6 +300,8 @@ export const notionFile = object({
   method: nullable(string),
   pages_created: withDefault(array(notionPage), () => []),
   pages_edited: withDefault(array(notionPage), () => []),
+  /** Number of private pages skipped from pages_created and pages_edited. */
+  skipped_private: withDefault(number, () => 0),
   comments: withDefault(array(notionComment), () => []),
   /** Full discussions the user commented in during the period, keyed by discussion id, for reply context. */
   discussions: withDefault<Record<string, Infer<typeof notionDiscussionComment>[]>>(record(array(notionDiscussionComment)), () => ({})),
@@ -335,7 +343,7 @@ export type ScoreLine = Infer<typeof scoreLine>;
 
 // Highlights (written by the main agent from sub-agent candidates, so strict: a typo is an error, not a dropped field)
 
-export const highlightTag = literal("initiative", "insight", "design", "ownership", "unblocking", "delivery", "coordination");
+export const highlightTag = literal("initiative", "insight", "design", "ownership", "unblocking", "delivery", "coordination", "collaboration", "communication");
 export const highlight = strictObject({
   title: string,
   why: string,

@@ -8,19 +8,20 @@
 // Records keep raw timestamps, actors, and actor types. Bot and automation rules run later, in build-report.ts.
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
-import { fatal, fetchJson, inPeriod, isMain, log, monthChunks, now, periodArgs, sleep, today, writeJson } from "./common.ts";
+import { cleanBodyChars, fatal, fetchJson, inPeriod, isMain, log, monthChunks, now, periodArgs, sleep, today, writeJson } from "./common.ts";
 import { asMerged, epochMs, reviewState, timestamp, type GithubFile, type MergedPr, type Pr, type Review } from "./records.ts";
 import { array, boolean, isObject, literal, nullable, number, object, parse, string, withDefault, type Infer } from "./schema.ts";
 
 const USAGE = "usage: collect-github.ts --org ORG --from YYYY-MM-DD --to YYYY-MM-DD --out FILE [--user LOGIN]";
 const SEARCH_CAP = 1000;
-const LIMITS = { comments: 100, reviews: 100, threads: 100, threadComments: 50, timeline: 100 } as const;
+const LIMITS = { comments: 100, reviews: 100, threads: 100, threadComments: 50, timeline: 100, files: 100 } as const;
 
 const PR_FIELDS = `
-  number url title createdAt mergedAt closedAt state additions deletions changedFiles headRefName
+  number url title body createdAt mergedAt closedAt state additions deletions changedFiles headRefName
   repository { nameWithOwner }
   author { login __typename }
   labels(first: 20) { nodes { name } }
+  files(first: ${LIMITS.files}) { totalCount nodes { path additions deletions } }
   comments(first: ${LIMITS.comments}) { totalCount nodes { author { login __typename } createdAt } }
   reviews(first: ${LIMITS.reviews}) { totalCount nodes { author { login __typename } state submittedAt body comments { totalCount } } }
   reviewThreads(first: ${LIMITS.threads}) { totalCount nodes { comments(first: ${LIMITS.threadComments}) { totalCount nodes { author { login __typename } createdAt } } } }
@@ -49,6 +50,7 @@ const gqlPr = object({
   number: number,
   url: string,
   title: string,
+  body: withDefault(string, () => ""),
   createdAt: timestamp,
   mergedAt: nullable(timestamp),
   closedAt: nullable(timestamp),
@@ -60,6 +62,7 @@ const gqlPr = object({
   repository: object({ nameWithOwner: string }),
   author,
   labels: object({ nodes: array(object({ name: string })) }),
+  files: withDefault(connection(object({ path: string, additions: number, deletions: number })), () => ({ totalCount: 0, nodes: [] })),
   comments: connection(object({ author, createdAt: timestamp })),
   reviews: connection(object({ author, state: reviewState, submittedAt: nullable(timestamp), body: withDefault(string, () => ""), comments: object({ totalCount: number }) })),
   reviewThreads: connection(object({ comments: connection(object({ author, createdAt: timestamp })) })),
@@ -142,6 +145,7 @@ export function toRecord(n: GqlPr): Pr {
   if (n.reviewThreads.totalCount > LIMITS.threads) truncated.push("review_threads");
   if (n.reviewThreads.nodes.some((t) => t.comments.totalCount > LIMITS.threadComments)) truncated.push("thread_comments");
   if (n.timelineItems.totalCount > LIMITS.timeline) truncated.push("timeline");
+  if (n.files.totalCount > LIMITS.files) truncated.push("files");
   return {
     repo: n.repository.nameWithOwner,
     number: n.number,
@@ -157,6 +161,8 @@ export function toRecord(n: GqlPr): Pr {
     changed_files: n.changedFiles,
     head_ref: n.headRefName,
     labels: n.labels.nodes.map((l) => l.name),
+    body_chars: cleanBodyChars(n.body),
+    files: n.files.nodes.map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions })),
     ready_for_review_at: ready,
     review_requests: requests,
     reviews,

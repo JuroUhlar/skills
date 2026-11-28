@@ -129,15 +129,70 @@ const searchHit = object({
   timestamp: withDefault(nullable(timestamp), () => null), path: withDefault(string, () => ""),
 });
 const searchResult = object({ results: withDefault(array(searchHit), () => []) });
+const privatePageHit = object({ url: withDefault(string, () => ""), title: withDefault(string, () => "") });
+const privatePagesResult = object({
+  results: withDefault(array(privatePageHit), () => []),
+  hasMore: withDefault(boolean, () => false),
+  nextCursor: withDefault(nullable(string), () => null),
+  next_cursor: withDefault(nullable(string), () => null),
+});
+const teamsResult = object({
+  joinedTeams: withDefault(array(object({ id: string, in_trash: withDefault(boolean, () => false) })), () => []),
+});
 type Page = NotionFile["pages_created"][number];
 
 const toPage = (h: Infer<typeof searchHit>): Page => ({ id: h.id, title: h.title, url: h.url, type: h.type, last_edited: h.timestamp, path: h.path });
 
+/** Normalize a Notion UUID or page URL to its lowercase 32-hex ID. */
+export function normNotionId(idOrUrl: string): string {
+  const m = /[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}/i.exec(idOrUrl);
+  return (m ? m[0] : idOrUrl).replaceAll("-", "").toLowerCase();
+}
+
+/** True when a page sits in the user's Private sidebar or personal Home, not in a teamspace or shared tree. */
+export function isPrivatePage(
+  page: Pick<Page, "id" | "url" | "path">,
+  privateIds: ReadonlySet<string>,
+  privateTitles: ReadonlySet<string>,
+  teamIds: ReadonlySet<string>,
+): boolean {
+  const id = normNotionId(page.id || page.url);
+  if (teamIds.has(id)) return false;
+  if (privateIds.has(id)) return true;
+  const root = page.path.split(" / ")[0]?.trim() ?? "";
+  return root === "Home" || (root !== "" && privateTitles.has(root));
+}
+
+async function listPrivateRoots(mcp: Mcp): Promise<{ ids: Set<string>; titles: Set<string> }> {
+  const ids = new Set<string>();
+  const titles = new Set<string>();
+  let cursor: string | null = null;
+  for (;;) {
+    const args: Record<string, unknown> = { limit: 200 };
+    if (cursor) args.cursor = cursor;
+    const res = parse(privatePagesResult, JSON.parse(await mcp.call("notion-list-private-pages", args)), "notion private pages");
+    for (const r of res.results) {
+      if (r.url) ids.add(normNotionId(r.url));
+      const t = r.title.trim();
+      if (t) titles.add(t);
+    }
+    const next = res.nextCursor ?? res.next_cursor;
+    if (!res.hasMore || !next) return { ids, titles };
+    cursor = next;
+  }
+}
+
+async function joinedTeamIds(mcp: Mcp): Promise<string[]> {
+  const res = parse(teamsResult, JSON.parse(await mcp.call("notion-get-teams", {})), "notion teams");
+  return res.joinedTeams.filter((t) => !t.in_trash).map((t) => t.id);
+}
+
 /** All pages matching one filter kind in a period; a full page of results is split in half, since search caps results. */
-async function searchRange(mcp: Mcp, kind: "created" | "edited", p: Period, warnings: string[]): Promise<Page[]> {
-  const filters = kind === "created"
+async function searchRange(mcp: Mcp, kind: "created" | "edited", p: Period, warnings: string[], teamspaceIds?: readonly string[]): Promise<Page[]> {
+  const filters: Record<string, unknown> = kind === "created"
     ? { created_by_user_ids: ["me"], created_date_range: { start_date: p.from, end_date: p.to } }
     : { edited_by_user_ids: ["me"], last_edited_date_range: { start_date: p.from, end_date: p.to } };
+  if (teamspaceIds?.length) filters.teamspace_ids = teamspaceIds;
   const text = await mcp.call("notion-search", { query: "", filters, sort: kind === "created" ? "created" : "last_edited", page_size: PAGE_SIZE, max_highlight_length: 0 });
   const hits = parse(searchResult, JSON.parse(text), `notion search ${kind} ${p.from}`).results;
   if (hits.length < PAGE_SIZE || p.from === p.to) {
@@ -146,12 +201,12 @@ async function searchRange(mcp: Mcp, kind: "created" | "edited", p: Period, warn
   }
   const days = (Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000;
   const mid: Day = addDays(p.from, Math.floor(days / 2));
-  return [...await searchRange(mcp, kind, { from: p.from, to: mid }, warnings), ...await searchRange(mcp, kind, { from: addDays(mid, 1), to: p.to }, warnings)];
+  return [...await searchRange(mcp, kind, { from: p.from, to: mid }, warnings, teamspaceIds), ...await searchRange(mcp, kind, { from: addDays(mid, 1), to: p.to }, warnings, teamspaceIds)];
 }
 
-async function searchAll(mcp: Mcp, kind: "created" | "edited", period: Period, warnings: string[]): Promise<Page[]> {
+async function searchAll(mcp: Mcp, kind: "created" | "edited", period: Period, warnings: string[], teamspaceIds?: readonly string[]): Promise<Page[]> {
   const byId = new Map<string, Page>();
-  for (const month of monthChunks(period)) for (const page of await searchRange(mcp, kind, month, warnings)) byId.set(page.id, page);
+  for (const month of monthChunks(period)) for (const page of await searchRange(mcp, kind, month, warnings, teamspaceIds)) byId.set(page.id, page);
   return [...byId.values()];
 }
 
@@ -221,9 +276,24 @@ async function main() {
   const user = self.user.name;
   log(`signed in to Notion as ${user}`);
   const warnings: string[] = [];
-  const pagesCreated = await searchAll(mcp, "created", period, warnings);
-  const pagesEdited = await searchAll(mcp, "edited", period, warnings);
-  log(`pages: ${pagesCreated.length} created, ${pagesEdited.length} edited`);
+  const [{ ids: privateIds, titles: privateTitles }, teams] = await Promise.all([listPrivateRoots(mcp), joinedTeamIds(mcp)]);
+  const teamIds = new Set<string>();
+  if (teams.length) {
+    for (const p of [...await searchAll(mcp, "created", period, warnings, teams), ...await searchAll(mcp, "edited", period, warnings, teams)]) {
+      teamIds.add(normNotionId(p.id));
+    }
+  }
+  const rawCreated = await searchAll(mcp, "created", period, warnings);
+  const rawEdited = await searchAll(mcp, "edited", period, warnings);
+  const skippedIds = new Set<string>();
+  const keep = (p: Page) => {
+    if (!isPrivatePage(p, privateIds, privateTitles, teamIds)) return true;
+    skippedIds.add(normNotionId(p.id));
+    return false;
+  };
+  const pagesCreated = rawCreated.filter(keep);
+  const pagesEdited = rawEdited.filter(keep);
+  log(`pages: ${pagesCreated.length} created, ${pagesEdited.length} edited (${skippedIds.size} private skipped)`);
 
   const pages = new Map([...pagesCreated, ...pagesEdited].map((p) => [p.id, p]));
   const comments: Comment[] = [];
@@ -235,14 +305,15 @@ async function main() {
     source: "notion", user, period, collected_at: now(),
     method: [
       "Script through Notion's hosted MCP server, acting as the user.",
+      "Private pages and personal Home views are excluded; only teamspace and shared pages are kept.",
       "Page timestamps are last-edited times; the search filter guarantees the created or edited range.",
-      "Comments are only those on pages the user created or edited in the period.",
+      "Comments are only those on teamspace or shared pages the user created or edited in the period.",
       ...warnings,
     ].join(" "),
-    pages_created: pagesCreated, pages_edited: pagesEdited, comments, discussions,
+    pages_created: pagesCreated, pages_edited: pagesEdited, skipped_private: skippedIds.size, comments, discussions,
   };
   writeJson(out, file);
-  log(`wrote ${out}: ${pagesCreated.length} pages created, ${pagesEdited.length} edited, ${comments.length} comments`);
+  log(`wrote ${out}: ${pagesCreated.length} pages created, ${pagesEdited.length} edited, ${comments.length} comments (${skippedIds.size} private skipped)`);
 }
 
 if (isMain(import.meta.url)) await main();

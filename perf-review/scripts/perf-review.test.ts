@@ -6,15 +6,15 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { reactionGroup, build, githubMetrics, jiraMetrics, monthly, render, reviewStart, histogram, mergeRepos, summarizeScores } from "./build-report.ts";
+import { reactionGroup, build, githubMetrics, jiraMetrics, monthly, notionMetrics, render, reviewStart, histogram, mergeRepos, summarizeScores } from "./build-report.ts";
 import { toRecord } from "./collect-github.ts";
 import { startedAt, toTicket } from "./collect-jira.ts";
-import { htmlToText, parseDiscussions } from "./collect-notion.ts";
+import { htmlToText, isPrivatePage, normNotionId, parseDiscussions } from "./collect-notion.ts";
 import { loadItems, prFacts, readCriteria, readScores, renderItem, standouts } from "./items.ts";
 import { threadError } from "./collect-slack-threads.ts";
 import { combine, questions } from "./score-jev.ts";
 import { channelKind, threadOf } from "./collect-slack.ts";
-import { automatedReason, inPeriod, isBot, median, monthChunks, utcDay } from "./common.ts";
+import { automatedReason, cleanBodyChars, inPeriod, isBot, isLockfile, median, monthChunks, percentile, prDiff, utcDay, weekdayHoursBetween } from "./common.ts";
 import { batchTexts, pickItems } from "./prepare-batches.ts";
 import { saveToken } from "./notion-login.ts";
 import {
@@ -40,7 +40,7 @@ const dir = () => mkdtempSync(join(tmpdir(), "perf-review-"));
 const merged = (over: Partial<MergedPr> = {}): MergedPr => ({
   repo: "acme/app", number: 1, url: "https://github.com/acme/app/pull/1", title: "Add export", author: ME, state: "MERGED",
   created_at: t("2026-03-01T10:00:00Z"), merged_at: t("2026-03-02T10:00:00Z"), closed_at: null, additions: 30, deletions: 10,
-  changed_files: 2, head_ref: "feat/export", labels: [], ready_for_review_at: [], review_requests: [], reviews: [], comments: [],
+  changed_files: 2, head_ref: "feat/export", labels: [], body_chars: null, files: [], ready_for_review_at: [], review_requests: [], reviews: [], comments: [],
   truncated: [], ...over,
 });
 const open = (over: Partial<Pr> = {}): Pr => ({ ...merged(), state: "OPEN", merged_at: null, author: who("bob"), ...over });
@@ -115,6 +115,24 @@ describe("dates", () => {
     assert.equal(median([4, 1, 3, 2]), 2.5);
     assert.equal(median([]), null);
   });
+  it("counts weekday-only hours, skipping Saturday and Sunday UTC", () => {
+    // 2026-03-06 is Friday, 2026-03-09 is Monday
+    assert.equal(weekdayHoursBetween(t("2026-03-06T20:00:00Z"), t("2026-03-09T10:00:00Z")), 14);
+    assert.equal(weekdayHoursBetween(t("2026-03-07T10:00:00Z"), t("2026-03-08T18:00:00Z")), 0);
+    assert.equal(percentile([10, 20, 30, 40, 50, 60, 70, 80, 90, 100], 0.9), 90);
+    assert.equal(percentile([], 0.9), null);
+  });
+});
+
+describe("lockfiles and PR bodies", () => {
+  it("excludes dependency lockfiles from PR diff sizes and strips HTML comments from descriptions", () => {
+    assert.ok(isLockfile("pnpm-lock.yaml") && isLockfile("sub/package-lock.json") && isLockfile("gradle.lockfile"));
+    assert.equal(isLockfile("src/lock.ts"), false);
+    const diff = prDiff(merged({ additions: 1030, deletions: 510, files: [{ path: "pnpm-lock.yaml", additions: 1000, deletions: 500 }, { path: "src/a.ts", additions: 30, deletions: 10 }] }));
+    assert.deepEqual(diff, { additions: 30, deletions: 10, lines: 40 });
+    assert.equal(cleanBodyChars("<!-- template hint -->\n  "), 0);
+    assert.equal(cleanBodyChars("<!-- hint -->Fix race condition"), 18);
+  });
 });
 
 describe("bots and automation", () => {
@@ -160,6 +178,23 @@ describe("notion comments", () => {
   });
   it("keeps typographic quotes as Notion stores them", () => {
     assert.equal(htmlToText("it’s &quot;ok&quot;"), "it’s \"ok\"");
+  });
+  it("excludes private Notion pages and Home views, but keeps teamspace and shared pages", () => {
+    const privateIds = new Set([normNotionId("https://app.notion.com/p/37902f125ebd80928c94c7c2ba2ab6d6?pvs=204")]);
+    const privateTitles = new Set(["Work summaries and promotions", "Archive"]);
+    const teamIds = new Set([normNotionId("11111111-2222-3333-4444-555555555555")]);
+    assert.equal(isPrivatePage({ id: "37902f12-5ebd-8092-8c94-c7c2ba2ab6d6", url: "", path: "" }, privateIds, privateTitles, teamIds), true);
+    assert.equal(isPrivatePage({ id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", url: "", path: "Work summaries and promotions / Self-review" }, privateIds, privateTitles, teamIds), true);
+    assert.equal(isPrivatePage({ id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", url: "", path: "Home" }, privateIds, privateTitles, teamIds), true);
+    assert.equal(isPrivatePage({ id: "11111111-2222-3333-4444-555555555555", url: "", path: "Archive" }, privateIds, privateTitles, teamIds), false);
+    assert.equal(isPrivatePage({ id: "cccccccc-cccc-cccc-cccc-cccccccccccc", url: "", path: "Incident Management Playbook" }, privateIds, privateTitles, teamIds), false);
+    const nm = notionMetrics({
+      source: "notion", user: "me", period: YEAR, collected_at: null, method: null,
+      pages_created: [{ id: "1", title: "RFC", url: "https://notion.so/1", type: "page", last_edited: t("2026-03-01T00:00:00Z"), path: "Eng" }],
+      pages_edited: [], skipped_private: 3, comments: [], discussions: {},
+    });
+    assert.equal(nm.details?.["Notion pages created"]?.length, 1);
+    assert.match(nm.caveats.join(), /excluded 3 private pages/);
   });
 });
 
@@ -207,9 +242,10 @@ describe("jev scores", () => {
     const s = summarizeScores([line("a", 0.2, 2.1), line("b", 2.4, 0), line("c", 2, 0.1)], 2);
     assert.deepEqual(s.top.insight?.map((i) => i.url), ["b", "c"]);
     assert.deepEqual(s.strong, { insight: 1, humor: 1 });
-    const all = summarizeScores([line("a", 0.2, 2.1), line("b", 2.4, 0, "z".repeat(400)), line("c", 2, 0.1)]);
+    const all = summarizeScores([line("a", 0.2, 2.1), line("b", 2.4, 0, "z".repeat(400)), line("c", 2, 0.1)], Infinity, {}, {}, undefined, YEAR);
     assert.deepEqual(all.top.insight?.map((i) => i.url), ["b"]);
     assert.equal(all.top.insight?.[0]?.text.length, 281);
+    assert.deepEqual(all.monthly?.insight?.slice(0, 4), [0, 0, 1, 0]);
   });
   it("handles no scores, scores all below the floor, and ties at the cut-off", () => {
     const line = (id: string, insight: number) => ({ id, source: "slack" as const, at: t("2026-03-01T00:00:00Z"), where: "#c", url: id, text: "x", model: "jev", scores: { insight }, confidence: {}, parts: {} });
@@ -268,6 +304,7 @@ describe("mergeRepos", () => {
 describe("histogram", () => {
   it("buckets values by lower bound, with an open last bucket", () => {
     assert.deepEqual(histogram([0, 9, 10, 99, 100, 5000], [0, 10, 100], "lines"), { buckets: ["0–9", "10–99", "100+ lines"], counts: [2, 2, 2] });
+    assert.deepEqual(histogram([0.5, 2, 7.9, 24, 90], [0, 2, 8, 24, 72], "h", true), { buckets: ["<2 h", "2–8 h", "8–24 h", "24–72 h", "72+ h"], counts: [1, 2, 0, 1, 1] });
   });
 });
 
@@ -311,9 +348,22 @@ describe("github metrics", () => {
     });
     const m = githubMetrics(gh([], [p])).metrics;
     assert.equal(m.median_hours_to_first_review, 5);
+    assert.equal(m.p90_hours_to_first_review, 5);
+    assert.equal(m.reviewed_within_24h_pct, 100);
     assert.equal(m.reviewed_prs, 1);
+    assert.equal(m.direct_review_requests, 1);
+    assert.equal(m.people_requesting_your_review, 1);
     assert.equal(m.review_comments_per_pr, 1);
     assert.equal(m.changes_requested_by_you_per_100_prs, 0);
+  });
+  it("tracks PR description coverage and excludes lockfiles from diff size metrics", () => {
+    const p1 = merged({ url: "u1", additions: 5020, deletions: 10, body_chars: 42, files: [{ path: "yarn.lock", additions: 5000, deletions: 0 }, { path: "a.ts", additions: 20, deletions: 10 }] });
+    const p2 = merged({ url: "u2", additions: 100, deletions: 0, body_chars: 0, files: [{ path: "b.ts", additions: 100, deletions: 0 }] });
+    const g = githubMetrics(gh([p1, p2]));
+    assert.equal(g.metrics.median_pr_diff_lines, 65);
+    assert.equal(g.metrics.p90_pr_diff_lines, 100);
+    assert.equal(g.metrics.pr_description_pct, 50);
+    assert.deepEqual(g.details?.["merged PRs"]?.map((r) => r.lines), [30, 100]);
   });
   it("skips wait time when the first review was before the period", () => {
     const p = open({ created_at: t("2025-12-20T00:00:00Z"), reviews: [submitted("me", "2025-12-21T00:00:00Z", "COMMENTED", 5), submitted("me", "2026-01-05T00:00:00Z")] });
@@ -336,9 +386,10 @@ describe("collect-github toRecord", () => {
   const conn = <T>(nodes: T[], totalCount = nodes.length) => ({ totalCount, nodes });
   const a = (login: string, __typename = "User") => ({ login, __typename });
   const node = {
-    number: 7, url: "https://github.com/acme/app/pull/7", title: "x", createdAt: t("2026-03-01T00:00:00Z"), mergedAt: null, closedAt: null,
+    number: 7, url: "https://github.com/acme/app/pull/7", title: "x", body: "<!-- hint -->Summary", createdAt: t("2026-03-01T00:00:00Z"), mergedAt: null, closedAt: null,
     state: "OPEN" as const, additions: 1, deletions: 2, changedFiles: 1, headRefName: "b", repository: { nameWithOwner: "acme/app" }, author: a("bob"),
     labels: { nodes: [{ name: "bug" }] },
+    files: conn([{ path: "a.ts", additions: 1, deletions: 2 }]),
     comments: conn([{ author: a("me"), createdAt: t("2026-03-01T01:00:00Z") }], 101),
     reviews: conn([
       { author: a("me"), state: "COMMENTED" as const, submittedAt: t("2026-03-01T02:00:00Z"), body: " 👍 ", comments: { totalCount: 1 } },
@@ -425,7 +476,7 @@ describe("files and report", () => {
       message("3.1", "2026-05-01T11:00:00Z", "C2", "0.5"), message("4.1", "2027-01-01T00:30:00Z", "C2", "0.5"),
     ]));
     const s = build(base).sources.slack?.current;
-    assert.deepEqual(s?.metrics, { messages: 3, threads_started_per_100_messages: 33.3, active_channels: 2, appreciation_per_100_messages: null, laughs_per_100_messages: null });
+    assert.deepEqual(s?.metrics, { messages: 3, threads_started_per_100_messages: 33.3, active_channels: 2, mentions_received: null, people_mentioning_you: null, appreciation_per_100_messages: null, laughs_per_100_messages: null });
     assert.deepEqual(s?.monthly?.messages?.slice(0, 5), [0, 2, 0, 0, 1]);
   });
   it("groups reactions into laughs, appreciation, and the rest", () => {
@@ -436,14 +487,24 @@ describe("files and report", () => {
     assert.deepEqual(groups(["face_with_rolling_eyes", "side_eye", "disagree", "broken_heart", "dumpster_fire", "rainbow", "four_leaf_clover", "lollipop", "joystick", "-1"]), Array(10).fill("other"));
     assert.deepEqual(groups(["yess", "agree", "heart", "star-struck", "joy_cat"]), ["appreciation", "appreciation", "appreciation", "appreciation", "laugh"]);
   });
-  it("counts reactions others left on the user's messages", () => {
+  it("counts reactions and @mentions others left in the user's threads", () => {
     const base = dir();
-    write(join(base, "current", "slack.json"), slack([message("1.0", "2026-02-01T10:00:00Z", "C1", null), message("2.0", "2026-02-01T11:00:00Z", "C1", null)]));
+    write(join(base, "current", "slack.json"), slack([message("1770000000.0", "2026-02-01T10:00:00Z", "C1", null), message("1770000100.0", "2026-02-01T11:00:00Z", "C1", null)]));
     write(join(base, "current", "slack-threads.json"), { source: "slack-threads", user_id: "U", collected_at: "2026-12-31T00:00:00Z",
-      threads: { "C1/1.0": [{ ts: "1.0", user_id: "U", name: "me", text: "x", reactions: { joy: 3, "+1": 1, "+1::skin-tone-2": 1, eyes: 2, "handshake::skin-tone-2::skin-tone-5": 1 } }], "C1/2.0": [{ ts: "2.0", user_id: "U", name: "me", text: "y" }] } });
+      threads: {
+        "C1/1770000000.0": [
+          { ts: "1770000000.0", user_id: "U", name: "me", text: "x <@U>", reactions: { joy: 3, "+1": 1, "+1::skin-tone-2": 1, eyes: 2, "handshake::skin-tone-2::skin-tone-5": 1 } },
+          { ts: "1770000010.0", user_id: "U2", name: "Ann", text: "hey <@U> thoughts?" },
+          { ts: "1770000020.0", user_id: "U2", name: "Ann", text: "ping again <@U>" },
+          { ts: "1770000030.0", user_id: "U3", name: "Bob", text: "<@U|me> can you look?" },
+        ],
+        "C1/1770000100.0": [{ ts: "1770000100.0", user_id: "U", name: "me", text: "y" }],
+      } });
     const s = build(base).sources.slack?.current;
     assert.equal(s?.metrics.laughs_per_100_messages, 150);
     assert.equal(s?.metrics.appreciation_per_100_messages, 100);
+    assert.equal(s?.metrics.mentions_received, 3);
+    assert.equal(s?.metrics.people_mentioning_you, 2);
     assert.equal(s?.lists?.["Reactions you received"], undefined);
     assert.match(renderItem(loadItems(base).items[0] ?? assert.fail(), "me"), /Colleagues reacted with: :joy: ×3, :\+1: ×2, :eyes: ×2, :handshake: ×1$/);
   });

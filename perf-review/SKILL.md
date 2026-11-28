@@ -41,8 +41,8 @@ Keys go in the skill's gitignored `.env.local` (`JIRA_SITE`, `JIRA_EMAIL`, `JIRA
   - `implemented`: Done tickets assigned to the user, resolved in the period, with `started`: the first move into an In Progress status.
   - `reported`: tickets the user created in the period.
 - Notion: the public API sees only pages shared with an integration, so the script calls Notion's hosted MCP server (`mcp.notion.com`) as the user. Get the token once with `node scripts/notion-login.ts`; the user approves in the browser, and it saves to `NOTION_TOKEN_FILE`. Keep the file outside commits: it reads everything the user can.
-  - `pages_created`, `pages_edited`: workspace search, one month at a time.
-  - `comments`: the user's comments in the period, on those pages only, plus `discussions` for reply context.
+  - `pages_created`, `pages_edited`: workspace search, one month at a time. Private pages and personal Home views are excluded; `skipped_private` counts them.
+  - `comments`: the user's comments in the period, on those teamspace and shared pages only, plus `discussions` for reply context.
 
 ## 3. Check the data
 

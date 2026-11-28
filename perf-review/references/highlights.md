@@ -13,6 +13,8 @@ Find messages that show {NAME} acting with judgment or initiative, for a perform
 - Shaped a technical or process design, weighing options and long-term cost.
 - Owned a call instead of asking permission or escalating, or left a colleague the call on their own work.
 - Unblocked or taught others; answered a hard question for another team.
+- Built cross-team trust or partnered across teams (`collaboration`).
+- Communicated clearly and early: aligned stakeholders, wrote clear specs/guides, or asked clarifying questions (`communication`).
 - Shipped or announced a result with its impact.
 - Coordinated work across people or teams.
 
@@ -22,7 +24,7 @@ Write `{OUT}` as a JSON array, strongest first, at most 10. Use exactly these fi
 
 ```json
 [{"title": "<what they did, 10 words max>", "why": "<1-2 sentences: what it shows and its effect>",
-  "tags": ["initiative" | "insight" | "design" | "ownership" | "unblocking" | "delivery" | "coordination"],
+  "tags": ["initiative" | "insight" | "design" | "ownership" | "unblocking" | "delivery" | "coordination" | "collaboration" | "communication"],
   "at": "<YYYY-MM-DD>", "source": "slack" | "notion",
   "links": [{"label": "#channel, date", "url": "<https permalink>"}]}]
 ```

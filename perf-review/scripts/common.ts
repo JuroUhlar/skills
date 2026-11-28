@@ -53,11 +53,67 @@ export function inPeriod(t: Timestamp | null, p: Period): boolean {
 
 export const hoursBetween = (a: Timestamp, b: Timestamp): number => Math.round(((epochMs(b) - epochMs(a)) / 3_600_000) * 100) / 100;
 
+/** Hours between `a` and `b` counting only weekdays (Mon–Fri UTC), so weekends don't inflate turnaround. */
+export function weekdayHoursBetween(a: Timestamp, b: Timestamp): number {
+  let start = epochMs(a);
+  const end = epochMs(b);
+  if (end <= start) return 0;
+  let ms = 0;
+  while (start < end) {
+    const d = new Date(start);
+    const dow = d.getUTCDay();
+    const nextDay = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+    const segEnd = Math.min(end, nextDay);
+    if (dow !== 0 && dow !== 6) ms += segEnd - start;
+    start = segEnd;
+  }
+  return Math.round((ms / 3_600_000) * 100) / 100;
+}
+
 export function median(values: number[]): number | null {
   const s = [...values].sort((x, y) => x - y);
   const hi = s[Math.floor(s.length / 2)];
   const lo = s[Math.ceil(s.length / 2) - 1];
   return hi === undefined || lo === undefined ? null : (lo + hi) / 2;
+}
+
+/** Nearest-rank percentile `p` in (0, 1], e.g. `percentile(xs, 0.9)` for p90. */
+export function percentile(values: number[], p: number): number | null {
+  if (!values.length) return null;
+  const s = [...values].sort((x, y) => x - y);
+  const idx = Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1));
+  return s[idx] ?? null;
+}
+
+const LOCKFILE_NAMES = new Set([
+  "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb",
+  "cargo.lock", "gemfile.lock", "poetry.lock", "uv.lock", "pipfile.lock", "composer.lock", "go.sum",
+  "podfile.lock", "pubspec.lock", "package.resolved", "flake.lock", "mix.lock", "packages.lock.json",
+  "pdm.lock", "pixi.lock", "shrinkwrap.yaml", "conan.lock", "paket.lock", "deno.lock",
+]);
+
+/** True when a repo-relative path is a dependency lockfile whose line churn shouldn't inflate PR diff sizes. */
+export function isLockfile(path: string): boolean {
+  const base = (path.split("/").pop() ?? "").toLowerCase();
+  return LOCKFILE_NAMES.has(base) || base.endsWith(".lockfile");
+}
+
+/** PR diff size excluding lockfile churn from `p.files`. Falls back to total additions/deletions when `files` is absent. */
+export function prDiff(p: Pick<Pr, "additions" | "deletions" | "files">): { additions: number; deletions: number; lines: number } {
+  let lockAdd = 0, lockDel = 0;
+  for (const f of p.files) {
+    if (!isLockfile(f.path)) continue;
+    lockAdd += f.additions;
+    lockDel += f.deletions;
+  }
+  const additions = Math.max(0, p.additions - lockAdd);
+  const deletions = Math.max(0, p.deletions - lockDel);
+  return { additions, deletions, lines: additions + deletions };
+}
+
+/** Length of a PR description after stripping HTML comments (such as untouched PR template placeholders). */
+export function cleanBodyChars(body: string): number {
+  return [...body.replace(/<!--[\s\S]*?-->/g, "").trim()].length;
 }
 
 export type NonEmpty<T> = [T, ...T[]];
