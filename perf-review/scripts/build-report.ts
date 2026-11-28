@@ -14,7 +14,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { criteriaFloors, DEFAULT_CRITERIA, readCriteria, readScores, STANDOUT_FLOOR, STANDOUT_PERCENT, standouts } from "./items.ts";
 import {
-  AUTOMATED_BRANCH_PREFIXES, AUTOMATED_TITLE_RULE, BOT_LOGINS, automatedReason, earliest, fatal, globToRegExp, hoursBetween, inPeriod, isBot, isMain, isNonEmpty, loadReviewConfig, log, median, parseSameRepo, percentile, prDiff, readJson, toDay, utcDay, weekdayHoursBetween, writeJson,
+  AUTOMATED_BRANCH_PREFIXES, AUTOMATED_TITLE_RULE, BOT_LOGINS, automatedReason, earliest, fatal, globToRegExp, inPeriod, isBot, isMain, isNonEmpty, loadReviewConfig, log, median, parseSameRepo, percentile, prDiff, readJson, toDay, utcDay, weekdayHoursBetween, writeJson,
 } from "./common.ts";
 import {
   epochMs, githubFile, highlights as highlightsSchema, reactionsOn, plainSlack, slackNames, slackThreadsFile, type ScoreLine, type SlackThreadsFile, isReply, jiraFile, notionFile, slackFile,
@@ -288,17 +288,20 @@ export function jiraMetrics(j: JiraFile): SourceMetrics {
   // Count by UTC day like the other sources, so totals and monthly charts agree.
   const done = j.implemented.filter((t): t is ResolvedTicket => t.resolved !== null && inPeriod(t.resolved, j.period));
   const impl = done.filter((t) => !NOT_DONE.test(t.resolution ?? ""));
+  const implKeys = new Set(done.map((t) => t.key));
   const reported = j.reported.filter((t) => inPeriod(t.created, j.period));
+  const reportedResolvedByOthers = reported.filter((t) => t.resolved !== null && inPeriod(t.resolved, j.period) && !NOT_DONE.test(t.resolution ?? "") && !implKeys.has(t.key));
   const dropped = done.length - impl.length;
   const unknownResolution = impl.filter((t) => t.resolution === null).length;
   // A ticket closed without ever entering In Progress was a quick task or a cleanup, so count it as a short fixed time.
-  const daysToDone = (t: ResolvedTicket) => (t.started && epochMs(t.started) <= epochMs(t.resolved) ? hoursBetween(t.started, t.resolved) : NO_START_HOURS) / 24;
+  const daysToDone = (t: ResolvedTicket) => (t.started && epochMs(t.started) <= epochMs(t.resolved) ? weekdayHoursBetween(t.started, t.resolved) : NO_START_HOURS) / 24;
   const untimed = impl.filter((t) => !t.started || epochMs(t.started) > epochMs(t.resolved)).length;
   return {
     metrics: {
       tickets_implemented: impl.length,
       median_days_to_done: roundTo(median(impl.map(daysToDone)), 1),
       tickets_reported: reported.length,
+      tickets_reported_resolved_by_others: reportedResolvedByOthers.length,
     },
     monthly: {
       tickets_implemented: monthly(impl, j.period, (t) => t.resolved),
@@ -346,7 +349,7 @@ const METRIC_KEYS = [
   "reviewed_prs", "direct_review_requests", "people_requesting_your_review", "substantive_reviews_pct", "review_comments_per_pr",
   "median_hours_to_first_review", "p90_hours_to_first_review", "reviewed_within_24h_pct", "people_reviewed",
   "messages", "threads_started_per_100_messages", "active_channels", "mentions_received", "people_mentioning_you", "appreciation_per_100_messages", "laughs_per_100_messages",
-  "tickets_implemented", "median_days_to_done", "tickets_reported",
+  "tickets_implemented", "median_days_to_done", "tickets_reported", "tickets_reported_resolved_by_others",
   "notion_pages_created", "notion_comments",
 ] as const;
 type MetricKey = (typeof METRIC_KEYS)[number];
@@ -380,7 +383,7 @@ export function sourceInfo(
       "Every message counts, including short ones like \"thanks\".",
       "Days are UTC.",
     ],
-    jira: ["Days are UTC."],
+    jira: ["Days are UTC.", "Cycle time counts weekdays only (Mon–Fri UTC), so weekends don't inflate days to done."],
     notion: ["Only teamspace and shared pages count; private pages and personal Home views are excluded. Search shows only a page's latest edit time."],
   };
 }
@@ -427,10 +430,12 @@ export function metricInfo(): Record<MetricKey, MetricInfo> {
       more: ["Each person's reaction counts once per emoji; your own reactions don't count.", "Needs collect-slack-threads.ts for the period; blank without it."] },
     tickets_implemented: { name: "Jira tickets implemented", def: "Done tickets assigned to you, resolved in the period.", better: "higher",
       more: [`Resolutions ${NOT_DONE_RULE} don't count.`, "Uses the current assignee: a ticket you finished that was later reassigned counts for the new assignee."] },
-    median_days_to_done: { name: "Median days in progress to done", def: "From when work started on a ticket you implemented to when it was resolved.", better: "lower",
+    median_days_to_done: { name: "Median weekday days in progress to done", def: "Weekday days (Mon–Fri UTC) from when work started on a ticket you implemented to when it was resolved.", better: "lower",
       more: ["Starts at the ticket's first move into an In Progress status, so backlog time doesn't count. Includes review and deployment statuses after that.",
         `A ticket that went to Done without an In Progress status (a quick task or a backlog cleanup) counts as ${NO_START_HOURS} hours; the data notes say how many.`] },
     tickets_reported: { name: "Jira tickets reported", def: "Tickets you created in the period, in any status.", better: "higher" },
+    tickets_reported_resolved_by_others: { name: "Reported tickets resolved by others", def: "Tickets you created and someone else resolved within the period.", better: "neutral",
+      more: ["Shows bugs or work you surfaced and handed off rather than implementing yourself.", "Depends heavily on whether you happened to own and break down large PRDs or epics in that period, so the change isn't colored.", `Bounded to tickets resolved in the same period so both years compare fairly; resolutions ${NOT_DONE_RULE} don't count.`] },
     notion_pages_created: { name: "Notion pages created", def: "Teamspace and shared pages you created in the period.", better: "higher" },
     notion_comments: { name: "Notion comments", def: "Your comments in the period.", better: "neutral", more: ["Only comments on teamspace or shared pages you created or edited; comments elsewhere are missed."] },
   };

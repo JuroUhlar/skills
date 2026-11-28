@@ -461,12 +461,29 @@ describe("jira", () => {
     assert.equal(j.metrics.tickets_implemented, 2);
     assert.equal(j.caveats.length, 2); // won't-do dropped, unknown resolution
   });
-  it("measures days from first In Progress to done, counting tickets that never started as 2 hours", () => {
+  it("measures weekday days from first In Progress to done, counting tickets that never started as 2 hours", () => {
+    // 2026-02-02 is Monday; 2026-02-07..08 is a weekend.
     const j = jiraMetrics({ source: "jira", site: "x", period: YEAR, collected_at: t("2026-12-31T00:00:00Z"),
-      implemented: [ticket("A-1", "Done", "2026-02-03T12:00:00.000+0000"), ticket("A-2", "Done"), ticket("A-3", "Done", "2026-02-02T00:00:00.000+0000"),
-        ticket("A-4", "Done", "2026-03-01T00:00:00.000+0000", null)], reported: [] });
-    assert.equal(j.metrics.median_days_to_done, 1.8); // 2 h, 1, 2.5, and 28 days
+      implemented: [
+        ticket("A-1", "Done", "2026-02-04T12:00:00.000+0000", "2026-02-02T00:00:00.000+0000"), // 2.5 weekdays
+        ticket("A-2", "Done", "2026-02-09T00:00:00.000+0000", "2026-02-06T00:00:00.000+0000"), // Fri -> Mon = 1 weekday
+        ticket("A-3", "Done", "2026-03-01T00:00:00.000+0000", "2026-02-02T00:00:00.000+0000"), // 20 weekdays
+        ticket("A-4", "Done", "2026-03-01T00:00:00.000+0000", null), // 2 hours = 0.08 days
+      ], reported: [] });
+    assert.equal(j.metrics.median_days_to_done, 1.8); // median of 0.08, 1, 2.5, 20
     assert.match(j.caveats.join(), /1 of 4 .* 2 hours/);
+  });
+  it("counts reported tickets resolved by others within the period, excluding won't-do and self-implemented", () => {
+    const j = jiraMetrics({ source: "jira", site: "x", period: YEAR, collected_at: t("2026-12-31T00:00:00Z"),
+      implemented: [ticket("A-1", "Done")],
+      reported: [
+        ticket("A-1", "Done"), // implemented by user
+        ticket("A-2", "Done"), // resolved by someone else in period
+        ticket("A-3", "Won't Do"), // not done
+        ticket("A-4", "Done", "2027-01-15T00:00:00.000+0000"), // resolved after period
+      ] });
+    assert.equal(j.metrics.tickets_reported, 4);
+    assert.equal(j.metrics.tickets_reported_resolved_by_others, 1);
   });
   it("starts the clock at the first move into an In Progress status", () => {
     const h = (at: string, to: string) => ({ created: t(at), items: [{ field: "status", to }] });
