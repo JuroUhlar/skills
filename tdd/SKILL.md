@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: Use when writing, changing, or rewriting tests, when building a feature or fixing a bug test-first, when asked for red-green-refactor, a failing test, or a regression test, and when asked to audit, review, or evaluate test coverage or test quality.
+description: Use when writing, changing, or rewriting tests, building features or regression fixes test-first, or auditing test coverage and quality.
 metadata:
   inspiration:
     - https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd
@@ -54,7 +54,13 @@ Don't force one when the path is unclear or costly: broad harness setup, brittle
 - **Conversation-fitted**: proves only the current change, not a behavior the suite needs. Tell: the test name restates the task, bug, or review comment, not something users or callers rely on. It tests one specific scenario that happened to be reported, not something you would write when building the test suite from scratch.
 - **Horizontal slicing**: all tests first, then all code. Tests verify imagined behavior and go insensitive to real change.
 
-See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking rules.
+## Mocking
+
+Mock only at system boundaries (external APIs, time/randomness, and DB/filesystem only when a test DB or temp dir is impractical), never internal collaborators.
+- **A mock earns no assertions:** assert the real component's behavior, not the mock's presence. If the mock is what you are checking, unmock it or delete the assertion.
+- **Mock at the right level:** learn every side effect of the real method first; mock the slow or external call below it and keep what the test depends on real.
+- **Keep mocks faithful:** assert contract-critical arguments and order, give each branch (success, error, malformed) its own fixture, and mirror the complete real structure rather than only fields the test reads.
+- **Keep test helpers out of production classes.** When mock setup outgrows the test logic, switch to an integration test with real components.
 
 ## Before done: mutation check
 

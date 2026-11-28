@@ -18,6 +18,7 @@ metadata:
 - Name the actor (active voice): write "the SDK refreshes the token", not "the token is refreshed", unless the actor does not matter.
 - Show one concrete example instead of describing a format, config, or behavior in abstract prose.
 - No paragraph over 3 lines; turn longer ones into lists or structured text.
+- Turn lists of more than 3 items into bullet lists instead of writing them inline.
 - Use plain words, or explain a term of art the reader may not know.
 - Give every number meaning: compared to what, and whether that is good or bad.
 - Make PRs, issues, users, docs, and repos clickable links, linking to the section (`doc.md#anchor`) when possible.
@@ -48,4 +49,4 @@ Name the mechanism or number, not a feeling ("a column rename fails the build", 
 
 ## Over-compression
 
-Get brevity by cutting content, not dropping articles or verbs. Spell out arrows and abbreviations ("Parser rejects bad date -> exit 2" becomes "The parser rejects a bad date and exits with code 2."). Over-compression is allowed only for agent-only audiences (skills, subagent prompts).
+Get brevity by cutting content, not by dropping articles or verbs or by swapping a plain phrase for abstract jargon (write "check the real output, not a file timestamp", not "avoid proxy assertions"). Spell out arrows and abbreviations ("Parser rejects bad date -> exit 2" becomes "The parser rejects a bad date and exits with code 2.").

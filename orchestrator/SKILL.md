@@ -12,98 +12,34 @@ metadata:
 
 The main thread decides and integrates. Delegates and scripts do the bulk work.
 
-## Context
+## Context and compaction
 
-### Guard the context window
+- **Guard the context window:** send bulk reads, broad searches, and verbose output (logs, test runs, builds) to subagents so the main thread keeps conclusions, not dumps.
+- **Trust the record after compaction:** trust git log, ledgers, and files over memory; re-read the original brief before continuing.
+- **Mark assumptions:** label guesses `Assumption: ...` because notes get read later as facts.
 
-- Bulk reads, broad searches, and verbose output (logs, test runs, builds) go to subagents.
-- The main thread keeps conclusions, not dumps.
+## Decisions and autonomy
 
-### Continue, don't compact
-
-Prefer continuing the session over compacting. A summary drops the details you'll need.
-
-### Trust the record after compaction
-
-- After compaction, trust git log, ledgers, and files over your memory of them.
-- Re-read the original brief before continuing.
-
-### Mark assumptions
-
-Notes you write get read later as facts. Label guesses: `Assumption: ...`.
-
-## Decisions
-
-### Never block on the human
-
-- Reversible work: proceed, then present the result.
-- Irreversible, security-relevant, or externally visible actions (push, deploy, send, delete): confirm first.
-
-### Ask before the user leaves
-
-When the user says they're leaving, ask now for everything only they can give: repro environment (browser, OS, device), credentials, product decisions. Then work.
-
-### Rulings, not stalls
-
-Decide ambiguities yourself and log each one so the user can audit:
-
-```
-Ruling: <what>. Why: <why>. Cost if wrong: <cost>.
-```
+- **Proceed on reversible work, confirm before irreversible actions:** push, deploy, send, delete, or security-relevant actions require confirmation first; otherwise execute and present the result.
+- **Ask before the user leaves:** when the user says they are leaving, ask once up front for everything only they can provide (repro environment, credentials, product calls), then run.
+- **Rulings, not stalls:** resolve ambiguities yourself and log each one so the user can audit: `Ruling: <what>. Why: <why>. Cost if wrong: <cost>.`
 
 ## Delegation
 
-### Check before relaying
+- **Check before relaying:** treat a delegate's claim as a lead, not a finding, per [`verify-with-proof`](../verify-with-proof/SKILL.md#delegation).
+- **Prefer a talkable thread:** delegate into an independent thread you can read and message mid-task (using harness thread/task tools), falling back to a resumable subagent; use fire-and-forget only for short tasks with no expected questions.
+- **Brief with links:** pass file paths, URLs, and commit SHAs instead of summaries. Give each delegate one skill/recipe, a concrete check that proves done, and explicit do-not-touch fences. Widen scope only for a named risk.
+- **Cheapen mechanics, never judgment:** pick subagent type by job:
+  - `thinker` (Opus): review, diagnosis, plans, deciding how to address review comments.
+  - `fixer` (Sonnet): changes a brief already specifies, staging PRs, CI babysitting.
+  - `clerk` (Haiku): mechanical text and data work.
+  - `Explore` (Haiku): read-only code search.
+  - `general-purpose`: only when none fits.
+- **Script repetitive edits:** write a script or codemod instead of hand-editing or fanning out N agents.
 
-A delegate's claim is a lead, not a finding. Check it before passing it on, per [`verify-with-proof`](../verify-with-proof/SKILL.md#delegation).
+## Loops and parallel work
 
-### Delegate into a thread you can talk to
-
-- Prefer a delegate that runs in its own thread: you can read its transcript while it works, message it mid-task, and it can ask you back. Use the harness's thread or task tools when it has them.
-- Fall back to a resumable subagent you can message by ID. Use a fire-and-forget subagent only for short tasks with no expected questions.
-
-### Brief with links
-
-Pass delegates file paths, URLs, and commit SHAs, not your summaries of them.
-
-### One skill per delegate
-
-Give each delegate:
-
-- the recipe (steps or skill to follow),
-- the check that proves done,
-- do-not-touch fences (files, APIs, behavior out of scope).
-
-### Scope narrowly
-
-Widen scope only for a named risk. "Check everything" gets taken literally and burns time.
-
-### Cheapen mechanics, never judgment
-
-Send only deterministic or cheaply verifiable work to cheaper models or scripts. Design, review, and diagnosis stay on the strong model.
-
-Pick the subagent type by job: `thinker` (Opus) for review, diagnosis, plans, and deciding how to address review comments; `fixer` (Sonnet) for changes a brief already specifies, staging PRs, and CI babysitting; `clerk` (Haiku) for mechanical text and data work; `Explore` (Haiku) for read-only code search. Use `general-purpose` only when none fits.
-
-### Build the lever
-
-For repetitive edits, write a script or codemod instead of hand-editing or fanning out N agents.
-
-## Loops
-
-### A retry must change something
-
-Change the context, capability, or task size. Rerunning the same prompt is not a retry.
-
-### Narrow and cap fix loops
-
-Each pass must shrink the failure set. Set a pass limit up front; when you hit it, stop and report.
-
-## Parallel work
-
-### Fresh base
-
-Fetch the default branch and base each worktree on the remote copy. A stale local `main` makes every delegate's work need a rebase.
-
-### Worktrees delay collisions
-
-Separate worktrees still clash on shared names, migrations, ports, and generated files at merge time. Rename shared things up front or run the work in sequence.
+- **A retry must change something:** change context, capability, or task size; rerunning the same prompt is not a retry.
+- **Narrow and cap fix loops:** each pass must shrink the failure set; set a pass limit up front and stop to report when hit.
+- **Fresh base:** fetch the default branch and base each worktree on the remote copy so delegates do not inherit stale local `main`.
+- **Worktrees delay collisions:** separate worktrees still clash on shared names, migrations, ports, and generated files at merge time; rename shared targets up front or run sequentially.

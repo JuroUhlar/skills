@@ -354,7 +354,7 @@
     },
     {
       "name": "tdd",
-      "description": "Use when writing, changing, or rewriting tests, when building a feature or fixing a bug test-first, when asked for red-green-refactor, a failing test, or a regression test, and when asked to audit, review, or evaluate test coverage or test quality.",
+      "description": "Use when writing, changing, or rewriting tests, building features or regression fixes test-first, or auditing test coverage and quality.",
       "source": "./tdd",
       "strict": false,
       "skills": [
