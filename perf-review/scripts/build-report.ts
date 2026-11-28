@@ -14,7 +14,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { criteriaFloors, DEFAULT_CRITERIA, readCriteria, readScores, STANDOUT_FLOOR, STANDOUT_PERCENT, standouts } from "./items.ts";
 import {
-  AUTOMATED_BRANCH_PREFIXES, AUTOMATED_TITLE_RULE, BOT_LOGINS, automatedReason, earliest, fatal, globToRegExp, hoursBetween, inPeriod, isBot, isMain, isNonEmpty, log, median, parseSameRepo, percentile, prDiff, readJson, toDay, utcDay, weekdayHoursBetween, writeJson,
+  AUTOMATED_BRANCH_PREFIXES, AUTOMATED_TITLE_RULE, BOT_LOGINS, automatedReason, earliest, fatal, globToRegExp, hoursBetween, inPeriod, isBot, isMain, isNonEmpty, loadReviewConfig, log, median, parseSameRepo, percentile, prDiff, readJson, toDay, utcDay, weekdayHoursBetween, writeJson,
 } from "./common.ts";
 import {
   epochMs, githubFile, highlights as highlightsSchema, reactionsOn, plainSlack, slackNames, slackThreadsFile, type ScoreLine, type SlackThreadsFile, isReply, jiraFile, notionFile, slackFile,
@@ -24,7 +24,8 @@ import {
 
 type Count = [name: string, count: number];
 type Histogram = { buckets: string[]; counts: number[] };
-type DetailRow = { url: string; title: string; at: Timestamp | "" } & Record<string, string | number>;
+export type DiffCell = { add: number; del: number };
+type DetailRow = { url: string; title: string; at: Timestamp | "" } & Record<string, string | number | DiffCell>;
 
 export type SourceMetrics = {
   /** Keys come from METRIC_KEYS, so a misspelled metric fails to compile. */
@@ -139,15 +140,27 @@ export function githubMetrics(g: GithubFile, bots: ReadonlySet<string> = new Set
   const withBodyField = authored.filter((p) => p.body_chars !== null);
 
   const perPr = (total: number, prs: number) => (prs ? Math.round((10 * total) / prs) / 10 : null);
-  const per100 = (total: number, prs: number) => (prs ? Math.round((1000 * total) / prs) / 10 : null);
   const pct = (part: number, total: number) => (total ? Math.round((1000 * part) / total) / 10 : null);
-  const changeRequests = (rs: Review[], who: (a: Actor) => boolean) => rs.filter((r) => r.state === "CHANGES_REQUESTED" && who(r)).length;
+  const hasUnapprovedFeedback = (p: Pr) => {
+    const byReviewer = new Map<string, SubmittedReview[]>();
+    for (const r of p.reviews) {
+      if (!isSubmitted(r) || !human(r) || mine(r)) continue;
+      const key = r.login ?? "";
+      byReviewer.set(key, [...(byReviewer.get(key) ?? []), r]);
+    }
+    for (const rs of byReviewer.values()) {
+      const approvals = rs.filter((r) => r.state === "APPROVED").map((r) => epochMs(r.at));
+      const firstApproval = approvals.length ? Math.min(...approvals) : Infinity;
+      if (rs.some((r) => r.state === "CHANGES_REQUESTED" || (r.state === "COMMENTED" && epochMs(r.at) < firstApproval))) return true;
+    }
+    return false;
+  };
 
   return {
     metrics: {
       merged_prs: authored.length,
       comments_per_pr: perPr(authored.reduce((n, p) => n + received(p).length, 0), authored.length),
-      changes_requested_per_100_prs: per100(authored.reduce((n, p) => n + changeRequests(p.reviews, (a) => human(a) && !mine(a)), 0), authored.length),
+      prs_with_feedback_before_approval_pct: pct(authored.filter(hasUnapprovedFeedback).length, authored.length),
       median_pr_diff_lines: median(authoredDiffs),
       p90_pr_diff_lines: percentile(authoredDiffs, 0.9),
       pr_description_pct: withBodyField.length ? pct(withBodyField.filter((p) => (p.body_chars ?? 0) > 0).length, withBodyField.length) : null,
@@ -156,8 +169,8 @@ export function githubMetrics(g: GithubFile, bots: ReadonlySet<string> = new Set
       reviewed_prs: myReviews.length,
       direct_review_requests: directRequests.length,
       people_requesting_your_review: new Set(directRequests.map(({ p }) => p.author.login)).size,
+      substantive_reviews_pct: pct(myReviews.filter(({ p, rs }) => myCommentsIn(p) > 0 || rs.some((r) => r.state === "CHANGES_REQUESTED")).length, myReviews.length),
       review_comments_per_pr: perPr(myReviews.reduce((n, { p }) => n + myCommentsIn(p), 0), myReviews.length),
-      changes_requested_by_you_per_100_prs: per100(myReviews.reduce((n, { rs }) => n + changeRequests(rs, mine), 0), myReviews.length),
       median_hours_to_first_review: median(reviewHours),
       p90_hours_to_first_review: percentile(reviewHours, 0.9),
       reviewed_within_24h_pct: pct(reviewHours.filter((h) => h <= 24).length, reviewHours.length),
@@ -177,8 +190,14 @@ export function githubMetrics(g: GithubFile, bots: ReadonlySet<string> = new Set
       "Review turnaround (weekday hours to first review)": histogram(reviewHours, REVIEW_HOURS_EDGES, "h", true),
     },
     details: {
-      "merged PRs": authored.map((p) => ({ url: p.url, title: p.title, at: p.merged_at, repo: p.repo.split("/")[1] ?? p.repo, lines: prDiff(p, ignoreFiles).lines, comments: received(p).length })),
-      "PRs reviewed": myReviews.map(({ p, first }) => ({ url: p.url, title: p.title, at: first, author: p.author.login ?? "(deleted)", lines: prDiff(p, ignoreFiles).lines, "your comments": myCommentsIn(p) })),
+      "merged PRs": authored.map((p) => {
+        const d = prDiff(p, ignoreFiles);
+        return { url: p.url, title: p.title, at: p.merged_at, repo: p.repo.split("/")[1] ?? p.repo, lines: { add: d.additions, del: d.deletions }, comments: received(p).length };
+      }),
+      "PRs reviewed": myReviews.map(({ p, first }) => {
+        const d = prDiff(p, ignoreFiles);
+        return { url: p.url, title: p.title, at: first, author: p.author.login ?? "(deleted)", lines: { add: d.additions, del: d.deletions }, "your comments": myCommentsIn(p) };
+      }),
       "automated PRs left out of the numbers": [...excluded.values()],
     },
     caveats: [
@@ -322,9 +341,9 @@ export function notionMetrics(n: NotionFile): SourceMetrics {
 // Report
 
 const METRIC_KEYS = [
-  "merged_prs", "comments_per_pr", "changes_requested_per_100_prs", "median_pr_diff_lines", "p90_pr_diff_lines",
+  "merged_prs", "comments_per_pr", "prs_with_feedback_before_approval_pct", "median_pr_diff_lines", "p90_pr_diff_lines",
   "pr_description_pct", "median_hours_to_merge", "repos_contributed",
-  "reviewed_prs", "direct_review_requests", "people_requesting_your_review", "review_comments_per_pr", "changes_requested_by_you_per_100_prs",
+  "reviewed_prs", "direct_review_requests", "people_requesting_your_review", "substantive_reviews_pct", "review_comments_per_pr",
   "median_hours_to_first_review", "p90_hours_to_first_review", "reviewed_within_24h_pct", "people_reviewed",
   "messages", "threads_started_per_100_messages", "active_channels", "mentions_received", "people_mentioning_you", "appreciation_per_100_messages", "laughs_per_100_messages",
   "tickets_implemented", "median_days_to_done", "tickets_reported",
@@ -372,8 +391,8 @@ export function metricInfo(): Record<MetricKey, MetricInfo> {
     merged_prs: { name: "Merged PRs", def: "Your PRs merged in the period.", better: "higher" },
     comments_per_pr: { name: "Comments received per PR", def: "Average comments from other people per merged PR. Fewer means cleaner PRs.", better: "lower",
       more: ["Most PRs merge with a bare approval, so an average, not a median (which would be 0).", "Your own comments don't count."] },
-    changes_requested_per_100_prs: { name: "Change requests per 100 PRs", def: "Reviews from others that requested changes, per 100 merged PRs.", better: "lower",
-      more: ["Each change request counts, so a PR sent back twice counts twice. A dismissed change request doesn't count: GitHub reports it as dismissed, the same as a dismissed approval."] },
+    prs_with_feedback_before_approval_pct: { name: "PRs with feedback before approval", def: "Share of merged PRs where a reviewer requested changes or left a Comment review before approving.", better: "lower", unit: "%",
+      more: ["Treats Request changes and Comment without approval the same, since reviewers use them interchangeably.", "Counted per PR, so inline replies after a reviewer's approval don't count."] },
     median_pr_diff_lines: { name: "Median PR size (lines)", def: "Lines added plus deleted per merged PR, excluding lockfiles and generated/vendored files. Smaller PRs are easier to review.", better: "lower" },
     p90_pr_diff_lines: { name: "p90 PR size (lines)", def: "90th percentile merged PR size, excluding lockfiles and generated/vendored files. Shows whether large PRs are creeping in.", better: "lower" },
     pr_description_pct: { name: "PRs with a description", def: "Share of merged PRs with a non-empty description.", better: "higher", unit: "%",
@@ -385,10 +404,10 @@ export function metricInfo(): Record<MetricKey, MetricInfo> {
     direct_review_requests: { name: "Direct review requests", def: "PRs you reviewed where you were explicitly requested as a reviewer.", better: "higher",
       more: ["Excludes team-wide requests and unrequested reviews."] },
     people_requesting_your_review: { name: "Authors who requested your review", def: "Distinct PR authors who explicitly requested you as a reviewer.", better: "higher" },
+    substantive_reviews_pct: { name: "Reviewed PRs with comments", def: "Share of reviewed PRs where you left at least one comment or requested changes, rather than a bare approval.", better: "neutral", unit: "%",
+      more: ["Depends on the PRs as much as on you (for example, cleaner PRs or automated pre-review need fewer comments), so the change isn't colored."] },
     review_comments_per_pr: { name: "Your comments per reviewed PR", def: "Average comments you wrote per PR you reviewed.", better: "neutral",
       more: ["More can mean deeper review or more nitpicking, so the change isn't colored.", "Only comments written in the period."] },
-    changes_requested_by_you_per_100_prs: { name: "Your change requests per 100 reviewed PRs", def: "Reviews you submitted as request changes, per 100 PRs you reviewed.", better: "neutral",
-      more: ["Each change request counts. Depends as much on the PRs as on you, so the change isn't colored."] },
     median_hours_to_first_review: { name: "Median hours to first review", def: "Weekday hours from when a PR was ready for you to your first review.", better: "lower",
       more: ["Starts when the PR left draft (or was opened), or later if you were asked directly after that."] },
     p90_hours_to_first_review: { name: "p90 hours to first review", def: "90th percentile weekday hours to first review. Shows the slow tail a median hides.", better: "lower" },
@@ -469,7 +488,8 @@ export function mergeRepos(g: GithubFile, sameRepo: ReadonlyMap<string, string>)
 
 export type BuildOptions = { bots?: ReadonlySet<string>; sameRepo?: ReadonlyMap<string, string>; ignoreFiles?: readonly string[] };
 
-export function build(dir: string, { bots = new Set(), sameRepo = new Map(), ignoreFiles = [] }: BuildOptions = {}): Report {
+export function build(dir: string, options: BuildOptions = {}): Report {
+  const { bots, sameRepo, ignoreFiles } = loadReviewConfig(dir, options);
   const ignoreRes = ignoreFiles.map(globToRegExp);
   const report: Report = { periods: {}, sources: {}, missing: [], caveats: [], github_org: null, highlights: [], info: {}, source_info: {}, scores: null };
   for (const which of ["current", "previous"] as const) {
@@ -524,7 +544,7 @@ export function render(report: Report): string {
   const template = readFileSync(new URL("./report-template.html", import.meta.url), "utf8");
   // Escape every "<" so no data (e.g. "</script>" or "<!--") can end or alter the script block.
   const data = JSON.stringify({ m: report }).replaceAll("<", "\\u003c");
-  const title = `Performance review ${report.periods.current?.from.slice(0, 4) ?? ""}`.trim();
+  const title = `Performance review data points ${report.periods.current?.from.slice(0, 4) ?? ""}`.trim();
   return template.replace("__TITLE__", title.replace(/[<&]/g, "")).replace("__DATA__", () => data);
 }
 

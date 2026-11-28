@@ -8,15 +8,16 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { fatal, isMain, log, parseSameRepo } from "./common.ts";
+import { fatal, globToRegExp, isMain, loadReviewConfig, log, parseSameRepo } from "./common.ts";
 import { criteriaFloors, loadItems, readCriteria, readScores, renderItem, STANDOUT_FLOOR, STANDOUT_PERCENT, standouts, type Item } from "./items.ts";
 
 const USAGE = "usage: prepare-batches.ts DIR [--size 75] [--context 3] [--top 5] [--min-score 1] [--min-chars 40] [--same-repo old=new ...]";
 
 export type Picked = { item: Item; scores: Record<string, number> | null; standsOut: string[] };
 
-export function pickItems(dir: string, opts: { before: number; top: number; minScore: number; minChars: number; sameRepo?: ReadonlyMap<string, string> }): { picked: Picked[]; person: string; scored: boolean } {
-  const { items, person } = loadItems(dir, opts.before, opts.sameRepo);
+export function pickItems(dir: string, opts: { before: number; top: number; minScore: number; minChars: number; sameRepo?: ReadonlyMap<string, string>; ignoreFiles?: readonly string[] }): { picked: Picked[]; person: string; scored: boolean } {
+  const cfg = loadReviewConfig(dir, { sameRepo: opts.sameRepo, ignoreFiles: opts.ignoreFiles });
+  const { items, person } = loadItems(dir, opts.before, cfg.sameRepo, cfg.ignoreFiles.map(globToRegExp));
   const lines = readScores(dir);
   if (!lines.length) {
     const picked = items.filter((i) => [...i.text.trim()].length >= opts.minChars).map((item) => ({ item, scores: null, standsOut: [] }));

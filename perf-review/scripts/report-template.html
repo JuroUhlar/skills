@@ -13,6 +13,9 @@ main{max-width:1100px;margin:0 auto;padding:24px 16px 64px}h1{font-size:26px;mar
 table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top}
 th{font-weight:600;color:var(--text-secondary);font-size:13px}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .up{color:var(--good)}.down{color:var(--bad)}.flat{color:var(--text-secondary)}
+.diff{display:inline-flex;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.disclaimer{margin:12px 0 16px;padding:10px 14px;border:1px solid var(--border);border-left:3px solid var(--series-1);border-radius:8px;background:var(--surface-1);color:var(--text-secondary);font-size:13.5px;line-height:1.45}
+.disclaimer strong{color:var(--text-primary)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}.grid.wide{grid-template-columns:repeat(auto-fit,minmax(460px,1fr));align-items:start}@media (max-width:520px){.grid.wide{grid-template-columns:1fr}}
 .chart{position:relative;height:260px}.def{display:block;color:var(--text-secondary);font-size:13px;line-height:1.4;margin-top:2px;max-width:60ch}
 tr.src td{font-weight:600;padding-top:18px;border-bottom:2px solid var(--border)}
@@ -48,7 +51,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&
 const fmt = (v, unit) => v == null ? '–' : unit === '%' ? `${v.toFixed(1)}%` : (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(1));
 const cur = m.periods.current || {}, prev = m.periods.previous || {};
 const app = document.getElementById('app');
-app.append($(`<h1>Performance review</h1><p class="sub">${esc(cur.from)} to ${esc(cur.to)}, compared with ${esc(prev.from || 'n/a')} to ${esc(prev.to || 'n/a')}${m.github_org ? ` · GitHub org ${esc(m.github_org)}` : ''}</p>`));
+app.append($(`<h1>Performance review data points</h1><p class="sub">${esc(cur.from)} to ${esc(cur.to)}, compared with ${esc(prev.from || 'n/a')} to ${esc(prev.to || 'n/a')}${m.github_org ? ` · GitHub org ${esc(m.github_org)}` : ''}</p><p class="disclaimer"><strong>Raw data, not a performance evaluation.</strong> These figures come from automated scripts and miss context that scripts cannot retrieve, including code quality, problem difficulty, meetings, DMs, mentoring, and business outcomes. Do not use them on their own to judge performance.</p>`));
 if (m.missing.length) app.append($(`<p class="warn">Not collected: ${m.missing.map(esc).join(', ')}</p>`));
 if (m.caveats.length) app.append($(`<details><summary>Data notes (${m.caveats.length})</summary><ul class="warn">${m.caveats.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>`));
 
@@ -303,15 +306,23 @@ if (m.highlights.length) {
 }
 
 // Detail lists: rows are {url, title, at, ...extra columns}, searchable and sortable by clicking any column header.
+const isDiff = (v) => v != null && typeof v === 'object' && 'add' in v && 'del' in v;
+const formatCell = (v) => {
+  if (isDiff(v)) return `<span class="diff"><span class="up">+${Number(v.add).toLocaleString()}</span><span class="down">-${Number(v.del).toLocaleString()}</span></span>`;
+  return esc(typeof v === 'number' ? v.toLocaleString() : v);
+};
+const cellNum = (v) => isDiff(v) ? (Number(v.add) || 0) + (Number(v.del) || 0) : (Number(v) || 0);
+const cellSearch = (v) => isDiff(v) ? `+${v.add} -${v.del}` : String(v ?? '');
 const detailItems = current.flatMap(s => Object.entries(s.details || {}).filter(([, rows]) => rows.length));
 if (detailItems.length) {
   app.append($(`<h2>Details</h2><div id="details-wrap"></div>`));
   const wrap = document.getElementById('details-wrap');
   for (const [summary, rows] of detailItems) {
     const extra = Object.keys(rows[0]).filter(k => !['url', 'title', 'at'].includes(k));
+    const isNumCol = (k) => typeof rows[0][k] === 'number' || isDiff(rows[0][k]);
     const cols = [
       {key: 'title', label: 'Title', num: false},
-      ...extra.map(k => ({key: k, label: k, num: typeof rows[0][k] === 'number'})),
+      ...extra.map(k => ({key: k, label: k, num: isNumCol(k)})),
       {key: 'at', label: 'Date', num: false},
     ];
     let sortKey = 'at', sortDir = -1, query = '';
@@ -320,16 +331,16 @@ if (detailItems.length) {
     const statusEl = box.querySelector('[data-status]');
     const input = box.querySelector('input.search');
     const headers = [...box.querySelectorAll('th.sort')];
-    const rowSearchText = new Map(rows.map(r => [r, cols.map(c => c.key === 'at' ? String(r.at).slice(0, 10) : String(r[c.key] ?? '')).join(' ').toLowerCase()]));
+    const rowSearchText = new Map(rows.map(r => [r, cols.map(c => c.key === 'at' ? String(r.at).slice(0, 10) : cellSearch(r[c.key])).join(' ').toLowerCase()]));
     const renderRows = () => {
       const col = cols.find(c => c.key === sortKey) || cols[cols.length - 1];
       const filtered = query ? rows.filter(r => rowSearchText.get(r).includes(query)) : rows.slice();
       filtered.sort((a, b) => {
-        if (col.num) return sortDir * ((Number(a[col.key]) || 0) - (Number(b[col.key]) || 0));
+        if (col.num) return sortDir * (cellNum(a[col.key]) - cellNum(b[col.key]));
         return sortDir * String(a[col.key] ?? '').localeCompare(String(b[col.key] ?? ''), undefined, {numeric: true, sensitivity: 'base'});
       });
       tbody.innerHTML = filtered.length
-        ? filtered.map(r => `<tr><td>${link(r.url, r.title)}</td>${extra.map(k => `<td${typeof rows[0][k] === 'number' ? ' class="num"' : ''}>${esc(typeof r[k] === 'number' ? r[k].toLocaleString() : r[k])}</td>`).join('')}<td>${esc(String(r.at).slice(0, 10))}</td></tr>`).join('')
+        ? filtered.map(r => `<tr><td>${link(r.url, r.title)}</td>${extra.map(k => `<td${isNumCol(k) ? ' class="num"' : ''}>${formatCell(r[k])}</td>`).join('')}<td>${esc(String(r.at).slice(0, 10))}</td></tr>`).join('')
         : `<tr><td colspan="${cols.length}" class="warn">No matching rows.</td></tr>`;
       statusEl.textContent = query ? `Showing ${filtered.length} of ${rows.length}` : '';
       for (const th of headers) {

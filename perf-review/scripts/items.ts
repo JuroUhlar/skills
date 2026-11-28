@@ -53,7 +53,12 @@ const MAX_PRS = 6;
  * "here's a PR" reads the same whether the work was assigned or self-started, and small or large; who reported the ticket,
  * whether it sits under an epic, whether it was created after the PR, and the PR's size tell them apart. `sameRepo` maps an old repo name to the
  * one github.json uses. */
-export function prFacts(dir: string, person: string, sameRepo: ReadonlyMap<string, string> = new Map()): (text: string) => string[] {
+export function prFacts(
+  dir: string,
+  person: string,
+  sameRepo: ReadonlyMap<string, string> = new Map(),
+  ignoreFiles: readonly RegExp[] = [],
+): (text: string) => string[] {
   const github = readJson(join(dir, "current", "github.json"), githubFile);
   const jira = readJson(join(dir, "current", "jira.json"), jiraFile);
   if (!github) return () => [];
@@ -89,7 +94,7 @@ export function prFacts(dir: string, person: string, sameRepo: ReadonlyMap<strin
         const epic = t.ticket.parent ? `under epic ${t.ticket.parent}` : "not under an epic";
         return [`ticket ${k} "${t.ticket.summary}" was ${by}, ${epic}, created ${when(days(pr.created_at, t.ticket.created))}`];
       });
-      const diff = prDiff(pr);
+      const diff = prDiff(pr, ignoreFiles);
       out.push(`${pr.repo}#${pr.number} "${pr.title}", opened by ${person} on ${utcDay(pr.created_at)}, +${diff.additions}/-${diff.deletions} lines in ${pr.changed_files} file${pr.changed_files === 1 ? "" : "s"}${about.length ? `; ${about.join("; ")}` : ""}.`);
     }
     return out;
@@ -98,7 +103,12 @@ export function prFacts(dir: string, person: string, sameRepo: ReadonlyMap<strin
 
 /** `before`: how many messages just above a thread reply to include, besides the thread's first message.
  * `sameRepo`: old repo name to the one github.json uses, for PR links to renamed repos. */
-export function loadItems(dir: string, before = 3, sameRepo: ReadonlyMap<string, string> = new Map()): { items: Item[]; person: string; missingThreads: number } {
+export function loadItems(
+  dir: string,
+  before = 3,
+  sameRepo: ReadonlyMap<string, string> = new Map(),
+  ignoreFiles: readonly RegExp[] = [],
+): { items: Item[]; person: string; missingThreads: number } {
   const slack = readJson(join(dir, "current", "slack.json"), slackFile);
   const threads = readJson(join(dir, "current", "slack-threads.json"), slackThreadsFile);
   const notion = readJson(join(dir, "current", "notion.json"), notionFile);
@@ -109,7 +119,7 @@ export function loadItems(dir: string, before = 3, sameRepo: ReadonlyMap<string,
   if (slack && !names.has(slack.user_id)) names.set(slack.user_id, slack.user);
   const plain = (text: string) => clip(plainSlack(text, names));
   const person = (slack && names.get(slack.user_id)) ?? notion?.user ?? "the reviewed person";
-  const facts = prFacts(dir, person, sameRepo);
+  const facts = prFacts(dir, person, sameRepo, ignoreFiles);
 
   for (const m of slack?.messages ?? []) {
     const context: ContextLine[] = [];

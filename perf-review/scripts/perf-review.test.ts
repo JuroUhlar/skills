@@ -335,11 +335,13 @@ describe("github metrics", () => {
     const m = githubMetrics(gh([p])).metrics;
     assert.equal(m.comments_per_pr, 3); // the empty COMMENTED review only wraps the inline comment, so it isn't one more
   });
-  it("counts every change request from people, per 100 PRs", () => {
-    const asked = merged({ reviews: [submitted("bob", "2026-03-01T13:00:00Z", "CHANGES_REQUESTED"), submitted("bob", "2026-03-01T14:00:00Z", "CHANGES_REQUESTED")] });
-    const byBot = merged({ url: "u2", reviews: [submitted("lint-bot", "2026-03-01T13:00:00Z", "CHANGES_REQUESTED")] });
-    const m = githubMetrics(gh([asked, byBot, merged({ url: "u3" }), merged({ url: "u4" })])).metrics;
-    assert.equal(m.changes_requested_per_100_prs, 50); // 2 from bob on 4 PRs; the bot's doesn't count
+  it("counts PRs with change requests or pre-approval comment reviews, ignoring post-approval replies and bots", () => {
+    const cr = merged({ url: "u1", reviews: [submitted("bob", "2026-03-01T13:00:00Z", "CHANGES_REQUESTED"), submitted("bob", "2026-03-01T14:00:00Z", "APPROVED")] });
+    const preComment = merged({ url: "u2", reviews: [submitted("bob", "2026-03-01T13:00:00Z", "COMMENTED"), submitted("bob", "2026-03-01T14:00:00Z", "APPROVED")] });
+    const postComment = merged({ url: "u3", reviews: [submitted("bob", "2026-03-01T13:00:00Z", "APPROVED"), submitted("bob", "2026-03-01T14:00:00Z", "COMMENTED")] });
+    const byBot = merged({ url: "u4", reviews: [submitted("lint-bot", "2026-03-01T13:00:00Z", "CHANGES_REQUESTED")] });
+    const m = githubMetrics(gh([cr, preComment, postComment, byBot])).metrics;
+    assert.equal(m.prs_with_feedback_before_approval_pct, 50); // cr and preComment count; postComment and bot don't
   });
   it("averages comments per PR, not a median that is usually 0", () => {
     const discussed = merged({ comments: [comment("alice"), comment("alice"), comment("bob")] });
@@ -371,17 +373,20 @@ describe("github metrics", () => {
     assert.equal(m.reviewed_prs, 1);
     assert.equal(m.direct_review_requests, 1);
     assert.equal(m.people_requesting_your_review, 1);
+    assert.equal(m.substantive_reviews_pct, 100);
     assert.equal(m.review_comments_per_pr, 1);
-    assert.equal(m.changes_requested_by_you_per_100_prs, 0);
   });
-  it("tracks PR description coverage and excludes lockfiles from diff size metrics", () => {
+  it("tracks PR description coverage, substantive review share, and +add/-del diff cells excluding lockfiles", () => {
     const p1 = merged({ url: "u1", additions: 5020, deletions: 10, body_chars: 42, files: [{ path: "yarn.lock", additions: 5000, deletions: 0 }, { path: "a.ts", additions: 20, deletions: 10 }] });
     const p2 = merged({ url: "u2", additions: 100, deletions: 0, body_chars: 0, files: [{ path: "b.ts", additions: 100, deletions: 0 }] });
-    const g = githubMetrics(gh([p1, p2]));
+    const rBare = open({ url: "r1", reviews: [submitted("me", "2026-03-02T00:00:00Z", "APPROVED", 0)] });
+    const rComment = open({ url: "r2", reviews: [submitted("me", "2026-03-02T00:00:00Z", "APPROVED", 25)] });
+    const g = githubMetrics(gh([p1, p2], [rBare, rComment]));
     assert.equal(g.metrics.median_pr_diff_lines, 65);
     assert.equal(g.metrics.p90_pr_diff_lines, 100);
     assert.equal(g.metrics.pr_description_pct, 50);
-    assert.deepEqual(g.details?.["merged PRs"]?.map((r) => r.lines), [30, 100]);
+    assert.equal(g.metrics.substantive_reviews_pct, 50);
+    assert.deepEqual(g.details?.["merged PRs"]?.map((r) => r.lines), [{ add: 20, del: 10 }, { add: 100, del: 0 }]);
   });
   it("skips wait time when the first review was before the period", () => {
     const p = open({ created_at: t("2025-12-20T00:00:00Z"), reviews: [submitted("me", "2025-12-21T00:00:00Z", "COMMENTED", 5), submitted("me", "2026-01-05T00:00:00Z")] });
@@ -638,6 +643,19 @@ describe("files and report", () => {
     writeFileSync(join(base, "scores.jsonl"), `${score("https://x.slack.com/p", 2.2)}\n${score("https://notion.so/p@2026-01-15T00:00:00Z", 0.4)}\n`);
     assert.deepEqual(pickItems(base, opts).picked.map((p) => p.item.where), ["#C1 (thread reply)"]);
     assert.deepEqual(build(base).sources.notion?.current?.metrics, { notion_pages_created: 0, notion_comments: 1 });
+  });
+  it("loads per-review config.json and merges CLI overrides on top", () => {
+    const base = dir();
+    write(join(base, "config.json"), { bots: ["deploy-user"], same_repo: { old: "new" }, ignore_files: ["data/*.txt"] });
+    write(join(base, "current", "github.json"), gh(
+      [merged({ repo: "acme/old", additions: 520, deletions: 10, files: [{ path: "data/list.txt", additions: 500, deletions: 0 }, { path: "src/a.ts", additions: 20, deletions: 10 }] })],
+      [open({ author: who("deploy-user"), reviews: [submitted("me", "2026-03-02T00:00:00Z")] })],
+    ));
+    const report = build(base);
+    const cur = report.sources.github?.current;
+    assert.equal(cur?.metrics.reviewed_prs, 0);
+    assert.equal(cur?.metrics.median_pr_diff_lines, 30);
+    assert.deepEqual(cur?.lists?.["Repos (your merged PRs)"], [["acme/new", 1]]);
   });
   it("builds from files, flags period mismatches, and escapes markup in data", () => {
     const base = dir();

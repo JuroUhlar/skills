@@ -48,9 +48,10 @@ Keys go in the skill's gitignored `.env.local` (`JIRA_SITE`, `JIRA_EMAIL`, `JIRA
 
 Run `node scripts/build-report.ts DIR` and read the counts and data notes before analysis:
 
-- The "automated PRs left out" list: a human PR wrongly flagged, or a machine user that slipped through. Count comment authors in `authored[].comments` to find machine users; pass them to `build-report.ts --bots a,b`.
+- The "automated PRs left out" list: a human PR wrongly flagged, or a machine user that slipped through. Count comment authors in `authored[].comments` to find machine users; pass them with `--bots a,b`.
 - The repo breakdown: a repo that was renamed or replaced during the two periods shows as two repos and skews the comparison. Pass `--same-repo old=new` to count them as one.
 - Largest merged PRs: lockfiles and standard generated or vendored files are excluded from diff sizes automatically. Pass `--ignore-files glob` to drop repo-specific data dumps or generated specs.
+- Save those once in `DIR/config.json` (`{"bots": [...], "same_repo": {"old": "new"}, "ignore_files": [...]}`): `score-jev.ts`, `prepare-batches.ts`, and `build-report.ts` read it automatically, with CLI flags layered on top.
 - PRs with a non-empty `truncated` list hit a GraphQL page limit, so their comment counts are lower bounds.
 - Months with zero activity: a holiday, or a failed search.
 
@@ -66,7 +67,7 @@ Current period only.
 
 ## 5. Report
 
-Run `build-report.ts` again, with the same `--bots`, `--same-repo`, and `--ignore-files` flags. `report.html` has the comparison table with definitions, monthly charts, breakdowns, the scored standouts per criterion, highlights, data notes, and searchable, sortable PR, ticket, and Notion lists. Open it locally. Ask before publishing it anywhere: it holds colleagues' names and messages.
+Run `build-report.ts DIR` again (it reads `DIR/config.json`, plus any `--bots`, `--same-repo`, or `--ignore-files` flags). `report.html` has the comparison table with definitions, monthly charts, breakdowns, the scored standouts per criterion, highlights, data notes, and searchable, sortable PR, ticket, and Notion lists. Open it locally. Ask before publishing it anywhere: it holds colleagues' names and messages.
 
 Report each number with its comparison, and say which sources were missing.
 

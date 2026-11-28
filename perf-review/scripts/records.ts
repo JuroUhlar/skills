@@ -354,3 +354,11 @@ export const highlight = strictObject({
 });
 export const highlights = array(highlight);
 export type Highlight = Infer<typeof highlight>;
+
+// Optional per-review settings in DIR/config.json, merged with CLI flags.
+export const reviewConfig = strictObject({
+  bots: withDefault(array(string), () => []),
+  same_repo: withDefault<Record<string, string>>(record(string), () => ({})),
+  ignore_files: withDefault(array(string), () => []),
+});
+export type ReviewConfig = Infer<typeof reviewConfig>;

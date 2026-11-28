@@ -1,8 +1,8 @@
 // Helpers shared by the collectors and the report builder.
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { epochMs, isDay, toTimestamp, type Actor, type Day, type Period, type Pr, type Timestamp } from "./records.ts";
+import { epochMs, isDay, reviewConfig, toTimestamp, type Actor, type Day, type Period, type Pr, type Timestamp } from "./records.ts";
 import { parse, type Schema } from "./schema.ts";
 
 // Keys live in the skill's gitignored .env.local; variables already set in the shell win.
@@ -259,4 +259,25 @@ export function parseSameRepo(values: readonly string[], usage: string): Map<str
     sameRepo.set(from, into);
   }
   return sameRepo;
+}
+
+/** Optional per-review settings from DIR/config.json, merged with any CLI overrides (CLI wins on same_repo keys). */
+export function loadReviewConfig(
+  dir: string,
+  overrides: { bots?: ReadonlySet<string> | undefined; sameRepo?: ReadonlyMap<string, string> | undefined; ignoreFiles?: readonly string[] | undefined } = {},
+): { bots: Set<string>; sameRepo: Map<string, string>; ignoreFiles: string[] } {
+  const cfg = readJson(join(dir, "config.json"), reviewConfig);
+  const bots = new Set<string>([
+    ...(cfg?.bots ?? []).map((b) => b.trim().toLowerCase()).filter(Boolean),
+    ...(overrides.bots ?? []),
+  ]);
+  const sameRepo = new Map<string, string>([
+    ...Object.entries(cfg?.same_repo ?? {}),
+    ...(overrides.sameRepo ?? []),
+  ]);
+  const ignoreFiles = [...new Set([
+    ...(cfg?.ignore_files ?? []).map((g) => g.trim()).filter(Boolean),
+    ...(overrides.ignoreFiles ?? []).map((g) => g.trim()).filter(Boolean),
+  ])];
+  return { bots, sameRepo, ignoreFiles };
 }

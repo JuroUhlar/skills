@@ -8,7 +8,7 @@
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { env, fatal, fetchJson, isMain, log, parseSameRepo } from "./common.ts";
+import { env, fatal, fetchJson, globToRegExp, isMain, loadReviewConfig, log, parseSameRepo } from "./common.ts";
 import { loadItems, readCriteria, readScores, renderItem, type Item } from "./items.ts";
 import { type JevCriteria, type ScoreLine } from "./records.ts";
 import { number, object, parse, record, string } from "./schema.ts";
@@ -71,7 +71,8 @@ async function main() {
 
   const out = join(dir, "scores.jsonl");
   const done = new Set(readScores(dir).map((l) => l.id));
-  const { items, person, missingThreads } = loadItems(dir, before, parseSameRepo(values["same-repo"], USAGE));
+  const cfg = loadReviewConfig(dir, { sameRepo: parseSameRepo(values["same-repo"], USAGE) });
+  const { items, person, missingThreads } = loadItems(dir, before, cfg.sameRepo, cfg.ignoreFiles.map(globToRegExp));
   if (missingThreads) log(`${missingThreads} thread replies have no thread context; run collect-slack-threads.ts first`);
   const todo = items.filter((i) => i.text.trim() && !done.has(i.id)).slice(0, limit);
   log(`${items.length} items, ${done.size} already scored, ${todo.length} to score`);
