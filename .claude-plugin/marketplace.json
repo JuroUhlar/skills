@@ -401,7 +401,7 @@
     },
     {
       "name": "typescript-best-practices",
-      "description": "Use when writing, editing, or reviewing TypeScript (.ts, .tsx) code.",
+      "description": "Use when designing TypeScript types, schemas, parsers, or type guards, or reviewing TypeScript type safety.",
       "source": "./typescript-best-practices",
       "strict": false,
       "skills": [
@@ -437,7 +437,7 @@
     },
     {
       "name": "write-well",
-      "description": "Always apply. Use whenever writing or editing prose, docs, comments, commit messages, PR descriptions, or composing chat responses.",
+      "description": "Use when writing or editing longer prose (docs, READMEs, PR descriptions, Slack or email drafts, commit bodies), or when asked to rewrite or edit text.",
       "source": "./write-well",
       "strict": false,
       "skills": [

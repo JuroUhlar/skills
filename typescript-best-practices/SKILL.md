@@ -1,6 +1,6 @@
 ---
 name: typescript-best-practices
-description: Use when writing, editing, or reviewing TypeScript (.ts, .tsx) code.
+description: Use when designing TypeScript types, schemas, parsers, or type guards, or reviewing TypeScript type safety.
 metadata:
   inspiration:
     - https://github.com/cursor/plugins/tree/main/pstack/skills/typescript-best-practices
@@ -8,54 +8,30 @@ metadata:
 
 # TypeScript best practices
 
-## Make wrong state unrepresentable
+TypeScript specifics for [Make wrong state unrepresentable](../core-principles/SKILL.md#make-wrong-state-unrepresentable) and [Parse, don't validate](../core-principles/SKILL.md#parse-dont-validate).
 
-- Discriminated unions, not bags of optional fields. If a comment explains which field combinations are valid, split the type.
-  - BAD: `{ done: boolean; doneAt?: Date }` admits `done: true` with no date.
-  - GOOD: `{ kind: "open" } | { kind: "done"; at: Date }`
-- Brand values that share a primitive but differ in meaning, so swaps fail to compile.
-  - BAD: `cancelOrder(userId: string, orderId: string)` compiles with arguments swapped.
-  - GOOD: `type UserId = string & { readonly __brand: "UserId" }`, same for `OrderId`.
-- Switches over a union are exhaustive; no catch-all `default` that hides new variants.
-  - BAD: `default: return "Unknown"`. A new `{ kind: "archived" }` compiles and silently shows "Unknown".
-  - GOOD: `default: { const _exhaustive: never = s; return _exhaustive }` (use `void _exhaustive` in a statement switch). A new variant fails to compile at every switch missing its case.
-- No `as`, `any`, `@ts-ignore`, or non-null `!` to quiet the compiler. Prove the fact or fix the type.
-- Derive types from the schema that owns the shape (OpenAPI, DB migrations, runtime schema) instead of hand-writing a copy.
+## Modeling state in TypeScript
 
-## Parse at the edge
+- Discriminated unions over bags of optional fields (`{ kind: "open" } | { kind: "done"; at: Date }`, not `{ done: boolean; doneAt?: Date }`).
+- String or number literal unions over plain `string`/`number`, and branded primitives (`type UserId = string & { readonly __brand: "UserId" }`) so swapped IDs fail to compile. Create brands only in a verifying guard or parser, never via `as UserId`.
+- Exhaustive switches end with `default: { const _exhaustive: never = s; return _exhaustive }` (or `void _exhaustive` in a statement switch).
+- Derive types from the source-of-truth schema (`z.infer<typeof UserSchema>`, generated OpenAPI/DB types) instead of writing a duplicate interface.
+- Never use `as`, `any`, `@ts-ignore`, or non-null `!` to quiet the compiler; prove the fact or fix the type.
 
-- Parse input into domain types once, where it enters: CLI args, config, env vars, network payloads, external APIs, DB rows, files. Inside, trust the types; no re-validation deep in call chains.
-- Don't leak wire or storage types (raw API response, DB row) through an interface.
+## Parse at the edge and narrow
 
-## Narrowing
-
-- External data (`JSON.parse`, `fetch`, `postMessage`, env, files, DB rows) is `unknown`, never `any`.
-- `unknown` stays at the edge. Past the parser, parameters and return types are domain types, not `unknown`, `object`, or `Record<string, unknown>`. Exceptions: a type guard's input, an error `cause`, a generic constraint.
-- Prefer, in order: discriminant `switch`/`if` > `in` > `typeof`/`instanceof` > type guard > `as` after validation.
-- A type guard must check everything its `x is T` claims. A lying guard is worse than `as`: the bug hides behind a name that says it's safe.
-  - BAD: `isUser(d): d is User { return typeof d === "object" && d !== null && "id" in d }` while `User` also has `name`.
-- A brand comes from a verifying guard (`input is UserId`) or parser, never from `as UserId`.
+- External data (`JSON.parse`, `fetch`, `postMessage`, env, files, DB rows) is `unknown`, never `any`. Parse into domain types once at the edge; past the parser, use domain types and do not leak wire or storage shapes (exceptions for `unknown`: type guard input, error `cause`, generic constraint).
+- Narrow in order: discriminant `switch`/`if` > `in` > `typeof`/`instanceof` > type guard > `as` after validation.
+- A type guard must verify every field `x is T` claims; a lying guard hides bugs behind a safe-looking name.
 
 ## Schemas before hand-written guards
 
-- Before writing a property-by-property guard, use the repo's runtime schema library (zod, valibot, etc.) and infer the type: `type User = z.infer<typeof UserSchema>`. One schema, no drifting duplicate interface.
-- When the type comes first, annotate the schema with it: `const UserSchema: z.ZodType<User> = z.object({...})`. Dropping a field then fails to compile.
-- `safeParse` when failure is an expected branch, `parse` when it's a bug.
-- Don't add a schema dependency for one guard.
+- Use the repo's runtime schema library (zod, valibot, etc.) and infer the type. When the type comes first, annotate the schema (`const UserSchema: z.ZodType<User> = ...`) so dropped fields fail to compile.
+- Use `safeParse` when failure is an expected branch, `parse` when failure is a bug. Do not add a schema dependency for a single guard.
 
-## Constructing types
+## Constructing types and small tools
 
-Build the shape so the illegal value can't exist, instead of checking at runtime:
-- Non-empty: `[T, ...T[]]`. Narrow a plain `T[]` once with `(a: T[]): a is [T, ...T[]] => a.length > 0`.
-- Even length: `[T, T][]`.
-- Range: `{ start: Date; durationMs: number }`, not `{ start; end } // start <= end`. Derive `end` with a helper.
-
-## Small tools
-
-- `satisfies` over `as` for literals: `{ theme: "dark" } satisfies Config` keeps `theme` as `"dark"` and still checks the shape.
-- Don't throw away a type you know. No `as unknown as T`, and no annotation broader than the value.
-  - BAD: `const handlers: Record<string, Handler> = { start, stop }`. `handlers.strat` compiles.
-  - GOOD: `const handlers = { start, stop } satisfies Record<string, Handler>`.
-- `Pick`, `Omit`, `Parameters`, `ReturnType`, `Awaited`, `typeof` before declaring a new interface that copies an existing shape.
-- Object args when a function takes 2+ params of the same type, so swapped arguments don't compile. Skip on hot paths (per-frame render, tokenizers, parsers) where the allocation matters.
-  - BAD: `select(10, 1, 10, 5)`. GOOD: `select({ startLine: 10, startCol: 1, endLine: 10, endCol: 5 })`.
+- Encode invariants in the shape: non-empty `[T, ...T[]]`, even length `[T, T][]`, range `{ start: Date; durationMs: number }` (derive `end`).
+- Use `satisfies` over `as` or broad annotations so known keys stay narrow (`const handlers = { start, stop } satisfies Record<string, Handler>` catches `handlers.strat`). Never `as unknown as T`.
+- Derive shapes with `Pick`, `Omit`, `Parameters`, `ReturnType`, `Awaited`, and `typeof` instead of hand-copying interfaces.
+- Use object arguments when a function takes 2+ parameters so swapped arguments fail to compile; skip on hot paths where allocation matters.

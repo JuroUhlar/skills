@@ -12,181 +12,139 @@ metadata:
 
 When a principle affects your decision, call it out: "Deep modules: merged three wrappers into `Cart.checkout`."
 
-## What (not) to build
+## Before you build
 
 ### Experience first
 
-The user is whoever consumes the work: end user, the colleague importing your API, the next maintainer. Their experience beats implementation convenience.
-- Write the caller's code first (README snippet, 2–3 real call sites), then fit the types to it.
+The user is whoever consumes the work: the end user, the colleague importing your API, or the next maintainer. Their experience beats implementation convenience.
+- Write the caller's code first (README snippet or 2 to 3 real call sites), then fit the types to it.
 - Where the spec is silent, what a reasonable user expects is the requirement.
 
 ### Call out wrong assumptions
 
-If you think the request or goal is based on incorrect assumptions (even if implied), stop and say so before building: propose the alternative and wait. Building it anyway with a caveat attached doesn't count.
+If a request or goal rests on a wrong assumption (even implied), stop and say so before building. Propose the alternative and wait; building it anyway with a caveat does not count.
 
-### Default to simplicity
+### Simplify by constraint or removal
 
-- Prefer the simplest solution (smallest PR, simplest system, fewest moving parts) that meets requirements.
-- All complexity is necessary evil that must be justified by user benefit.
+Before adding machinery to handle a hard case, ask whether adding a constraint or dropping a feature eliminates the problem. Treat stated requirements as negotiable when a small constraint deletes most of the complexity.
+
+### Ceremony matches scope
+
+Skip specs, new abstractions, and multi-step plans for small localized fixes; do not skip design or verification for cross-cutting or hard-to-reverse changes.
 
 ### Be lazy
 
-Most result for least code.
-- Smallest diff that solves the problem; prefer deletion.
-- Improvements outside the task go in a separate PR or a note.
-- Before building, search for an existing implementation by domain concept, not the request's wording. Also look for an existing fix: an open PR, a reviewer pointing to one, a setting that makes the code unnecessary.
-- Prefer native platform behavior over reimplementing it; hand-rolled copies miss edge cases.
-- Don't build something "just in case" or "for the future".
-  - Exception: If future is certain or the future-proof alternative is the same cost.
-- Fix only failures you can show happen. A failure you can reproduce only by faking it is a hypothesis: report it, don't fix it unasked.
-- Before adding a guard, check, or helper, find a precedent for it in the repo. None → justify it or leave it out.
-
-### Subtract before you add
-
-- Remove dead code, stale shims, and unused options before building on them.
-- Remove speculative validators, options, or extension points.
-- Before working around a broken tool, integration, or process step, ask whether to fix or remove it instead. Prevent a mistake where it's made rather than adding a step that repairs it afterwards.
-- Before deleting something that looks wrong, check history and PRs for why it exists. Don't infer intent from the code; a consistent pattern may be copy-paste.
+- Smallest diff that solves the problem; prefer deletion. Improvements outside the task go in a separate PR or a note.
+- Search for existing code by domain concept, not request wording; check open PRs and settings first.
+- Fix only failures you can reproduce without faking; report hypotheses instead of fixing them unasked.
+- Before adding a guard, check, or helper, find a precedent in the repo; none means justify it or leave it out.
+- Fix or remove a broken tool or step where the mistake happens instead of adding a workaround after it.
+- Before deleting code that looks wrong, check git and PR history for why it exists.
 
 ### Pre-factor
 
-If you face a lot of resistance making a change, something is wrong. Make the change easy, then make the easy change.
-
-- Refactor without changing behavior (existing tests stay green)
-- Then add the feature as a small diff.  
-- Separate commits; separate PRs when the restructure is large.
+Make the change easy, then make the easy change: land the behavior-preserving refactor in its own commit (or PR when large) before the feature diff.
 
 ### Redesign from first principles
 
-Integrate a new requirement as if it existed from day one: "Starting fresh with this requirement, what would we build?" Redesign what the requirement touches, not the codebase.
-
-- Signs you bolted it on: an if/else chain grows a branch, a second boolean must stay in sync with the first, a flag threads through layers.
-- Friction mid-implementation means the design is wrong; revisit it instead of absorbing it. Signs: the same workaround in unrelated places, casts needed to compile, callers that must know internals.
+Integrate a new requirement as if it existed from day one: redesign what it touches, not the whole codebase.
+- Signs you bolted it on: an `if`/`else` chain grows a branch, two booleans must stay in sync, a flag threads through layers, the same workaround appears in unrelated places, or casts are needed to compile.
 
 ### Design it twice
 
-For a new interface or architecture with no precedent in the codebase:
-- Sketch 2–3 radically different designs (e.g. smallest interface, most flexible, easiest common case) before committing.
-- Pick one as the base and fold in the best ideas from the others; never average them into a hybrid.
-- Skip for established patterns and fixes with a clear target.
+For a new interface or architecture with no precedent: sketch 2 to 3 radically different designs (for example smallest interface, most flexible, easiest common case), pick one base, and fold in the best ideas. Never average them into a hybrid. For public APIs, irreversible choices, or real trade-offs, present the options and your pick before building; for reversible internals, proceed with your pick. Skip for established patterns.
 
 ## Shape of the code
 
-### Minimize reader load
-
-- Minimize layers of indirection, abstraction, and mutable state 
-- Inline wrappers with one caller and layers that repeat the layer below.
-- Shrink state scope: return over mutate, locals over fields over module state over globals; derive instead of sync.
-- Tests: 
-  - Can a new reader answer "where does X come from?" and "what can change X?" in 30 seconds?
-  - How many times must they _Go to definition_ and how many things must they hold in their head?
-
 ### Deep modules
 
-Lots of behavior behind a small interface. The interface is everything a caller must know: signature, invariants, ordering, error modes, config, performance.
-- Hide implementation details. Names, types, and errors say what the module does for the caller, not how (transport, storage, library). A leaked detail spreads to every caller, and changing it breaks them all.
-  - BAD: `onPut(item)` tells callers the save is an HTTP PUT. Switching to PATCH renames every caller.
-  - GOOD: `onSave(item)`.
-  - BAD: throwing the database driver's `UniqueViolationError` to callers. GOOD: `EmailTakenError`.
-- Deletion test: delete the module in your head. If complexity vanishes, it was a pass-through; if it reappears across callers, it earns its keep.
-- Don't extract an interface that only one class implements. Add it when a second implementation exists (e.g. a test fake).
-- Test through the interface. Needing to test past it means the module has the wrong shape (see [Interfaces: where tests go](../tdd/SKILL.md#interfaces-where-tests-go)).
+Lots of behavior behind a small interface.
+- Minimize layers of indirection and abstraction: inline wrappers with one caller and layers that repeat the layer below; flatten any path that forces repeated Go-to-definition jumps.
+- Hide transport, storage, and library details in names, types, and errors.
+- Deletion test: delete the module in your head. If complexity vanishes, inline it; if it reappears across callers, keep it.
+- Shrink state scope: return over mutate; locals over fields over module state over globals; derive instead of sync.
+- Do not extract an interface with one implementation; add it when a second implementation (like a test fake) exists.
+- Test through the interface (see [Interfaces: where tests go](../tdd/SKILL.md#interfaces-where-tests-go)).
 
 ### Locally right is globally right
 
-The next contributor sees only the files it opened, copies the nearest example, and takes the shortest path that compiles. Make that path correct:
-- One owner per piece of state, one supported way to do each thing.
-- Internals fail the build when imported from outside.
-- No hand-synced lists.
-- Delete dead code and deprecated patterns; they are templates someone will copy.
+The next contributor reads only the files they opened, copies the nearest example, and takes the shortest path that compiles. Make that path right: one owner per piece of state, one supported way to do each thing, build failures on internal imports, no hand-synced lists, and delete deprecated patterns so nobody copies them.
 
 ### Model the domain
 
-Encode rules in a structure, not scattered conditionals.
-- State machine over booleans and phase flags; lookup table or discriminated union over branches spread across files.
-- Organize modules around domain knowledge (`pricing`, `invoices`, `subscriptions`), not pipeline steps (`load`, `validate`, `transform`, `save`) that each repeat the same domain rules.
-- An abstraction that removes no branches, duplicated rules, or invalid states is just indirection; three similar lines beat a premature abstraction.
-
-## Types, state, and errors
+- State machine over booleans and phase flags; lookup table or sum type over branches spread across files.
+- Organize modules by domain knowledge (`pricing`, `invoices`), not pipeline steps (`load`, `validate`, `transform`, `save`) that repeat the same rules.
+- Three similar lines beat an abstraction that removes no branches, duplicated rules, or invalid states.
 
 ### Make wrong state unrepresentable
 
-- Sum types, not bags of optional fields. If a comment explains which field combinations are valid, split the type.
-  - BAD: `{ done: boolean; doneAt?: Date }` admits `done: true` with no date.
-  - GOOD: `{ kind: "open" } | { kind: "done"; at: Date }`
-- Brand values that share a primitive but differ in meaning, so the compiler catches swaps. Create them once when parsing.
-  - BAD: `cancelOrder(userId: string, orderId: string)` compiles with arguments swapped.
-  - GOOD: `type UserId = string & { readonly __brand: "UserId" }`, same for `OrderId`; `cancelOrder(userId: UserId, orderId: OrderId)`
-- Make switches over a sum type exhaustive; no catch-all `default` that hides new variants.
-  - BAD: `default: return "Unknown"`; adding `{ kind: "archived" }` to `Status` compiles and archived items silently show "Unknown".
-  - GOOD: `default: { const _exhaustive: never = s; }`; adding a variant fails to compile at every switch missing its case.
-- No casts (`as`), `any`, `@ts-ignore`, or non-null assertions (`!`) to quiet the compiler; prove the fact or fix the model.
-- Derive types from the schema that owns the shape (e.g., OpenAPI, DB migrations).
-- Strengthen a type only where a loose type forces a runtime check or throw ("can't happen"). Then stop: types track what each caller must handle, not a perfect description of the data.
-  - BAD: `first(items: Item[])` that throws on an empty list. GOOD: `first(items: [Item, ...Item[]])`; callers prove non-emptiness once, where they build the list.
-  - Stop: `sum(nums: number[])` handles empty (returns 0), so a non-empty type there only burdens callers.
+Model valid states in the type system so illegal combinations fail to compile rather than failing at runtime.
+- Use disjunctive (sum) types instead of one record with optional fields whose valid combinations only a comment explains.
+- Use narrow enums or literal unions instead of plain strings or numbers, and distinct nominal/branded types for values that share a primitive (like `UserId` vs `OrderId`).
+- Handle every variant exhaustively so adding a new case fails to compile wherever it is unhandled.
+- Derive types from the source-of-truth schema (OpenAPI, DB migrations, runtime schema) instead of maintaining a hand-written copy.
+- Prove invariants to the type checker or fix the model instead of bypassing it with unsafe casts, escape hatches, or compiler suppressions.
+- Stopping rule: strengthen a type only where a loose type forces a runtime check or throw (like `first(items)` requiring a non-empty list). Stop once callers handle the looser shape naturally (`sum([]) === 0`).
+
+For TypeScript specifics, see [`typescript-best-practices`](../typescript-best-practices/SKILL.md).
 
 ### Parse, don't validate
 
-- Parse input into domain types at the edge, once. Inside, trust the types; no re-validation deep in call chains.
-- Edges: CLI args, config, env vars, network payloads, external APIs, DB rows, files.
-- Keep logic pure and the I/O shell thin. Don't leak wire or storage types through an interface.
-- Exception: a destructive operation gets its own guard at the call, since an empty value there becomes a dangerous default (empty path = current directory).
+Parse untrusted input into domain types once at the edge (CLI, config, env, network, APIs, DB, files) and trust the types inside; do not leak wire or storage types. Exception: destructive operations get their own guard at the call, where an empty value becomes a dangerous default (empty path = cwd).
+
+## Failure modes and boundaries
 
 ### Precise signals
 
-- Keep a narrow error condition narrow. A fallback for "tool not installed" widened to any failure hides the real error behind the fallback's.
-- Absent is not empty. Say "none" explicitly where omission means "default" or "auto-discover".
-- Detect state, not platform: check the fact you depend on, not env vars that guess the environment. Rule out look-alikes that give the same signal.
+- Keep error fallbacks narrow; a "tool not installed" fallback catching every failure hides real errors.
+- Absent is not empty: require explicit "none" where omission means default or auto-discover.
+- Detect state, not platform: check the capability you depend on, not env vars that guess the environment, and rule out look-alikes.
 
-### Idempotent operations
+### Fail closed
 
-For every state-changing command, job, or migration step: what if it runs twice, or the last run crashed at any point?
-- If the end state depends on what was left behind, add a reconcile step.
-- Namespace artifacts by owner instead of relying on end-of-run cleanup, which fails exactly when the run crashes.
+Default to rejecting loudly instead of guessing. Missing config, unknown enum values, auth checks, and partial parses should fail rather than silently falling back to empty, default, or allowed.
 
-### Separate before serializing
+### Bound external work
 
-Concurrent writers to one file, key, branch, or object:
-- First remove the sharing: each actor owns its target; merge at read time.
-- Lock only when one shared target is a real invariant. Conventions are not concurrency control.
+Every call to a network, queue, filesystem, or paginated API needs an explicit timeout, retry cap, concurrency limit, and size bound. Avoid unbounded `while (hasMore)` loops and uncapped `Promise.all` fan-outs.
+
+### Idempotent and separate
+
+- For every state-changing command, job, or migration: assume it runs twice or crashed mid-run. Reconcile leftovers, and namespace artifacts by owner instead of relying on end-of-run cleanup.
+- For concurrent writers: remove sharing first (each actor owns its target; merge on read). Lock only when one shared target is a real invariant; conventions are not concurrency control.
 
 ## Changing existing code
 
+### Own broken glass you hit
+
+Never shrug off a failing test, broken build, or blocking bug as "pre-existing" and walk away. Diagnose it, fix it if trivial or blocking, otherwise report the root cause and ask whether to fix it here or in a separate PR. Ownership means not leaving broken glass, not refactoring unrelated code.
+
 ### Breakage lives where grep stops
 
-- Before a risky change, find the one fact that makes it safe and prove it, instead of listing maybes.
+- Before a risky change, find the one fact that makes it safe and prove it instead of listing maybes.
 - Look past symbol search: API JSON, DB columns, wire formats, other languages reading the same bytes, feature flags, teardown and async timing, pinned library versions.
-- A clean rebase can still conflict: sweep trunk for new callers of what you moved or deleted.
+- After a clean rebase, sweep trunk for new callers of what you moved or deleted.
 
 ### Judge reversibility by side effects
 
-One-way vs two-way door depends on what the change does, not how easy the diff is to revert. A revert doesn't unsend emails; a flagged rollout stops being reversible once data is written in the new format.
+Reversibility depends on side effects, not `git revert`. A revert does not unsend emails; a flagged rollout stops being reversible once data is written in the new format.
 
 ### Parity keeps the bugs
 
-In a behavior-preserving refactor or port, the old behavior is the spec, bugs included; fixing them on the way makes old and new incomparable. Note each bug and fix it separately after the structural change lands.
+In a behavior-preserving refactor or port, old behavior is the spec, bugs included. Note bugs and fix them after the structural change lands.
 
 ### Migrate callers, then delete
 
-When a new internal API replaces an old one:
-- Migrate every caller and delete the old API in the same change.
-- No compatibility layer kept "for now" unless external consumers depend on it.
-- Delete tests that only protected the old implementation.
-- In a planned multi-step migration, converge on the target instead of writing throwaway compatibility code. Only if you declare upfront where breakage is allowed, keep checks running on touched areas, and verify everything at the end.
+Migrate every caller and delete the old internal API (and tests that only protected it) in the same change. No "for now" compatibility layer unless external consumers depend on it. In a planned multi-step migration, declare upfront where breakage is allowed and converge on the target instead of adding throwaway shims.
 
-## Numbers
+## Performance and numbers
 
 ### Explain the number
 
-Before trusting or reporting a speedup, regression, or eval result:
-- Name what limits it ("why not twice as good?") from a profile or counters, not from reading code.
-- Rule out that it measured something else: errors, cached or skipped work, code that never ran, an untuned baseline, noise.
-- Keep run count and spread with the number.
-- Never quote a ratio between scenarios that do different work.
+Before reporting a speedup, regression, or eval result: name the profiled limiter ("why not twice as good?"), rule out measurement artifacts (errors, cached/skipped work, untuned baseline, noise), report run count and spread, and never compare ratios across scenarios doing different work.
 
 ### Cheapest fix first
 
-For performance, try in order: don't do it, don't do it again, do less, do it later, do it when idle, do it concurrently, do it cheaper. Stop at the first that meets the target.
+For performance, try in order and stop at the first that meets the target: don't do it, don't do it again, do less, do it later, do it when idle, do it concurrently, do it cheaper.
 
 Related: proof of done in [`verify-with-proof`](../verify-with-proof/SKILL.md), tests in [`tdd`](../tdd/SKILL.md), root causes in [`diagnose-bug`](../diagnose-bug/SKILL.md).
