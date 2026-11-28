@@ -98,16 +98,35 @@ export function isLockfile(path: string): boolean {
   return LOCKFILE_NAMES.has(base) || base.endsWith(".lockfile");
 }
 
-/** PR diff size excluding lockfile churn from `p.files`. Falls back to total additions/deletions when `files` is absent. */
-export function prDiff(p: Pick<Pr, "additions" | "deletions" | "files">): { additions: number; deletions: number; lines: number } {
-  let lockAdd = 0, lockDel = 0;
+const GENERATED_OR_VENDORED = /(^|\/)(node_modules|vendor|third_party|dist|__snapshots__|generated)\/|([._-])(gen|generated|pb)\.[^/]+$|\.(g\.(dart|kt|swift|cs)|min\.(js|css)|snap|map|designer\.cs)$/i;
+
+/** Convert a simple path glob (`*`, `**`, `?`) into a case-insensitive RegExp. Patterns without `/` match any basename. */
+export function globToRegExp(glob: string): RegExp {
+  const escaped = glob.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  const regex = escaped
+    .replace(/\*\*\//g, "(?:.+/)?")
+    .replace(/\*\*/g, ".*")
+    .replace(/\*/g, "[^/]*")
+    .replace(/\?/g, "[^/]");
+  return new RegExp(glob.includes("/") ? `^${regex}$` : `(?:^|/)${regex}$`, "i");
+}
+
+/** True when a path is a lockfile, generated/vendored file, or matches a user-supplied `--ignore-files` glob. */
+export function isIgnoredDiffFile(path: string, extra: readonly RegExp[] = []): boolean {
+  return isLockfile(path) || GENERATED_OR_VENDORED.test(path) || extra.some((re) => re.test(path));
+}
+
+/** PR diff size excluding lockfiles, generated/vendored files, and any `extra` globs from `p.files`.
+ * Falls back to total additions/deletions when `files` is absent. */
+export function prDiff(p: Pick<Pr, "additions" | "deletions" | "files">, extra: readonly RegExp[] = []): { additions: number; deletions: number; lines: number } {
+  let ignoredAdd = 0, ignoredDel = 0;
   for (const f of p.files) {
-    if (!isLockfile(f.path)) continue;
-    lockAdd += f.additions;
-    lockDel += f.deletions;
+    if (!isIgnoredDiffFile(f.path, extra)) continue;
+    ignoredAdd += f.additions;
+    ignoredDel += f.deletions;
   }
-  const additions = Math.max(0, p.additions - lockAdd);
-  const deletions = Math.max(0, p.deletions - lockDel);
+  const additions = Math.max(0, p.additions - ignoredAdd);
+  const deletions = Math.max(0, p.deletions - ignoredDel);
   return { additions, deletions, lines: additions + deletions };
 }
 

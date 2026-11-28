@@ -1,8 +1,9 @@
 // Derive metrics from collected raw files and render an interactive HTML report.
 //
-//   node build-report.ts DIR [--bots login,login] [--same-repo old=new ...]
+//   node build-report.ts DIR [--bots login,login] [--same-repo old=new ...] [--ignore-files glob ...]
 //
 // --same-repo counts a renamed or replacement repo as one, e.g. --same-repo documentation=docs.
+// --ignore-files excludes extra path globs from PR diff sizes (in addition to lockfiles and generated/vendored files).
 //
 // DIR holds current/ and previous/, each with any of github.json, slack.json, jira.json, notion.json.
 // DIR/highlights.json (optional) adds qualitative highlights for the current period.
@@ -13,7 +14,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { criteriaFloors, DEFAULT_CRITERIA, readCriteria, readScores, STANDOUT_FLOOR, STANDOUT_PERCENT, standouts } from "./items.ts";
 import {
-  AUTOMATED_BRANCH_PREFIXES, AUTOMATED_TITLE_RULE, BOT_LOGINS, automatedReason, earliest, fatal, hoursBetween, inPeriod, isBot, isMain, isNonEmpty, log, median, parseSameRepo, percentile, prDiff, readJson, toDay, utcDay, weekdayHoursBetween, writeJson,
+  AUTOMATED_BRANCH_PREFIXES, AUTOMATED_TITLE_RULE, BOT_LOGINS, automatedReason, earliest, fatal, globToRegExp, hoursBetween, inPeriod, isBot, isMain, isNonEmpty, log, median, parseSameRepo, percentile, prDiff, readJson, toDay, utcDay, weekdayHoursBetween, writeJson,
 } from "./common.ts";
 import {
   epochMs, githubFile, highlights as highlightsSchema, reactionsOn, plainSlack, slackNames, slackThreadsFile, type ScoreLine, type SlackThreadsFile, isReply, jiraFile, notionFile, slackFile,
@@ -93,7 +94,7 @@ export function reviewStart(p: Pr, user: string, firstReviewAt: Timestamp): Time
   return isNonEmpty(asked) ? earliest(asked) : reviewable;
 }
 
-export function githubMetrics(g: GithubFile, bots: ReadonlySet<string> = new Set()): SourceMetrics {
+export function githubMetrics(g: GithubFile, bots: ReadonlySet<string> = new Set(), ignoreFiles: readonly RegExp[] = []): SourceMetrics {
   const { user, period } = g;
   const mine = (a: Actor) => a.login === user;
   const human = (a: Actor) => !isBot(a, bots);
@@ -134,7 +135,7 @@ export function githubMetrics(g: GithubFile, bots: ReadonlySet<string> = new Set
   const truncatedComments = [...authored, ...reviewed].filter((p) => p.truncated.some((t) => t !== "files")).length;
   const truncatedFiles = [...authored, ...reviewed].filter((p) => p.truncated.includes("files")).length;
   const agentPrs = authored.filter(byAgent).length;
-  const authoredDiffs = authored.map((p) => prDiff(p).lines);
+  const authoredDiffs = authored.map((p) => prDiff(p, ignoreFiles).lines);
   const withBodyField = authored.filter((p) => p.body_chars !== null);
 
   const perPr = (total: number, prs: number) => (prs ? Math.round((10 * total) / prs) / 10 : null);
@@ -172,18 +173,18 @@ export function githubMetrics(g: GithubFile, bots: ReadonlySet<string> = new Set
       "Authors you reviewed": countBy(myReviews.map(({ p }) => p.author.login ?? "(deleted)")),
     },
     histograms: {
-      "PR size (lines added plus deleted, excl. lockfiles)": histogram(authoredDiffs, PR_SIZE_EDGES, "lines"),
+      "PR size (lines added plus deleted, excl. lockfiles & generated)": histogram(authoredDiffs, PR_SIZE_EDGES, "lines"),
       "Review turnaround (weekday hours to first review)": histogram(reviewHours, REVIEW_HOURS_EDGES, "h", true),
     },
     details: {
-      "merged PRs": authored.map((p) => ({ url: p.url, title: p.title, at: p.merged_at, repo: p.repo.split("/")[1] ?? p.repo, lines: prDiff(p).lines, comments: received(p).length })),
-      "PRs reviewed": myReviews.map(({ p, first }) => ({ url: p.url, title: p.title, at: first, author: p.author.login ?? "(deleted)", lines: prDiff(p).lines, "your comments": myCommentsIn(p) })),
+      "merged PRs": authored.map((p) => ({ url: p.url, title: p.title, at: p.merged_at, repo: p.repo.split("/")[1] ?? p.repo, lines: prDiff(p, ignoreFiles).lines, comments: received(p).length })),
+      "PRs reviewed": myReviews.map(({ p, first }) => ({ url: p.url, title: p.title, at: first, author: p.author.login ?? "(deleted)", lines: prDiff(p, ignoreFiles).lines, "your comments": myCommentsIn(p) })),
       "automated PRs left out of the numbers": [...excluded.values()],
     },
     caveats: [
       ...(agentPrs ? [`${agentPrs} merged PRs were opened by a coding agent on your behalf and are counted as yours.`] : []),
       ...(truncatedComments ? [`${truncatedComments} PRs hit a GraphQL page limit, so their comment counts are lower bounds.`] : []),
-      ...(truncatedFiles ? [`${truncatedFiles} PRs changed more than 100 files, so lockfiles beyond the first 100 may still be in their diff size.`] : []),
+      ...(truncatedFiles ? [`${truncatedFiles} PRs changed more than 100 files, so ignored files beyond the first 100 may still be in their diff size.`] : []),
     ],
   };
 }
@@ -336,7 +337,12 @@ export type MetricInfo = { name: string; def: string; better: "higher" | "lower"
 
 /** Definitions shown under each metric, with exclusions in `more`. Built from the same constants the filters use. */
 /** Rules every metric of a source shares, shown once under the source's heading. */
-export function sourceInfo(org: string | null, bots: ReadonlySet<string>, sameRepo: ReadonlyMap<string, string> = new Map()): Record<Source, string[]> {
+export function sourceInfo(
+  org: string | null,
+  bots: ReadonlySet<string>,
+  sameRepo: ReadonlyMap<string, string> = new Map(),
+  ignoreFiles: readonly string[] = [],
+): Record<Source, string[]> {
   const q = (xs: Iterable<string>) => [...xs].map((x) => `"${x}"`).join(", ");
   return {
     github: [
@@ -346,7 +352,7 @@ export function sourceInfo(org: string | null, bots: ReadonlySet<string>, sameRe
       "A comment is a conversation comment, an inline code comment, or the text of a submitted review. GitHub wraps each inline reply in an empty review; that counts once, as the inline comment.",
       "Your PRs: PRs you authored that merged in the period. Closed-unmerged and still-open PRs don't count.",
       "Your reviews: other people's PRs where you submitted a review (approve, request changes, or comment) in the period; unsubmitted drafts don't count. Your review date decides the period, not the merge date.",
-      "PR diff sizes leave out dependency lockfiles (package-lock.json, yarn.lock, pnpm-lock.yaml, Cargo.lock, go.sum, and similar).",
+      `PR diff sizes leave out dependency lockfiles and generated or vendored files (node_modules/, vendor/, dist/, __snapshots__/, generated/, *_gen.*, *_generated.*, *.pb.*, *.g.dart/kt/swift/cs, *.min.js/css, *.snap, *.map)${ignoreFiles.length ? `, plus ${q(ignoreFiles)} (passed with --ignore-files)` : ""}.`,
       "Hours count weekdays only (Mon–Fri UTC), so weekends don't inflate merge or review turnaround.",
       ...(sameRepo.size ? [`Counted as one repo (moved or replaced, passed with --same-repo): ${[...sameRepo].map(([a, b]) => `${a} as ${b}`).join(", ")}.`] : []),
     ],
@@ -368,8 +374,8 @@ export function metricInfo(): Record<MetricKey, MetricInfo> {
       more: ["Most PRs merge with a bare approval, so an average, not a median (which would be 0).", "Your own comments don't count."] },
     changes_requested_per_100_prs: { name: "Change requests per 100 PRs", def: "Reviews from others that requested changes, per 100 merged PRs.", better: "lower",
       more: ["Each change request counts, so a PR sent back twice counts twice. A dismissed change request doesn't count: GitHub reports it as dismissed, the same as a dismissed approval."] },
-    median_pr_diff_lines: { name: "Median PR size (lines)", def: "Lines added plus deleted per merged PR, excluding lockfiles. Smaller PRs are easier to review.", better: "lower" },
-    p90_pr_diff_lines: { name: "p90 PR size (lines)", def: "90th percentile merged PR size, excluding lockfiles. Shows whether large PRs are creeping in.", better: "lower" },
+    median_pr_diff_lines: { name: "Median PR size (lines)", def: "Lines added plus deleted per merged PR, excluding lockfiles and generated/vendored files. Smaller PRs are easier to review.", better: "lower" },
+    p90_pr_diff_lines: { name: "p90 PR size (lines)", def: "90th percentile merged PR size, excluding lockfiles and generated/vendored files. Shows whether large PRs are creeping in.", better: "lower" },
     pr_description_pct: { name: "PRs with a description", def: "Share of merged PRs with a non-empty description.", better: "higher", unit: "%",
       more: ["HTML comments (such as untouched PR template placeholders) are stripped before checking.", "Blank for github.json files collected before body_chars was recorded."] },
     median_hours_to_merge: { name: "Median hours to merge", def: "Weekday hours from ready for review to merge.", better: "lower",
@@ -461,9 +467,10 @@ export function mergeRepos(g: GithubFile, sameRepo: ReadonlyMap<string, string>)
   return { ...g, authored: g.authored.map(rename), reviewed: g.reviewed.map(rename) };
 }
 
-export type BuildOptions = { bots?: ReadonlySet<string>; sameRepo?: ReadonlyMap<string, string> };
+export type BuildOptions = { bots?: ReadonlySet<string>; sameRepo?: ReadonlyMap<string, string>; ignoreFiles?: readonly string[] };
 
-export function build(dir: string, { bots = new Set(), sameRepo = new Map() }: BuildOptions = {}): Report {
+export function build(dir: string, { bots = new Set(), sameRepo = new Map(), ignoreFiles = [] }: BuildOptions = {}): Report {
+  const ignoreRes = ignoreFiles.map(globToRegExp);
   const report: Report = { periods: {}, sources: {}, missing: [], caveats: [], github_org: null, highlights: [], info: {}, source_info: {}, scores: null };
   for (const which of ["current", "previous"] as const) {
     const loaded = [
@@ -482,14 +489,14 @@ export function build(dir: string, { bots = new Set(), sameRepo = new Map() }: B
         report.caveats.push(`${which}/${src}.json covers ${data.period.from} to ${data.period.to}, unlike the other ${which} files.`);
       }
       const threads = data.source === "slack" ? readJson(join(dir, which, "slack-threads.json"), slackThreadsFile) : null;
-      const m = data.source === "slack" ? slackMetrics(data, threads) : metricsFor(data.source === "github" ? mergeRepos(data, sameRepo) : data, bots);
+      const m = data.source === "slack" ? slackMetrics(data, threads) : metricsFor(data.source === "github" ? mergeRepos(data, sameRepo) : data, bots, ignoreRes);
       (report.sources[src] ??= {})[which] = m;
       report.caveats.push(...(which === "current" ? m.caveats : m.caveats.map((c) => `Previous period: ${c}`)));
       if (data.source === "github" && which === "current") report.github_org = data.org;
     }
   }
   report.info = metricInfo();
-  const notes = sourceInfo(report.github_org, bots, sameRepo);
+  const notes = sourceInfo(report.github_org, bots, sameRepo, ignoreFiles);
   for (const src of Object.keys(report.sources) as Source[]) report.source_info[src] = notes[src];
   report.highlights = readJson(join(dir, "highlights.json"), highlightsSchema) ?? [];
   const lines = readScores(dir);
@@ -500,9 +507,9 @@ export function build(dir: string, { bots = new Set(), sameRepo = new Map() }: B
   return report;
 }
 
-function metricsFor(data: GithubFile | SlackFile | JiraFile | NotionFile, bots: ReadonlySet<string>): SourceMetrics {
+function metricsFor(data: GithubFile | SlackFile | JiraFile | NotionFile, bots: ReadonlySet<string>, ignoreFiles: readonly RegExp[]): SourceMetrics {
   switch (data.source) {
-    case "github": return githubMetrics(data, bots);
+    case "github": return githubMetrics(data, bots, ignoreFiles);
     case "slack": return slackMetrics(data);
     case "jira": return jiraMetrics(data);
     case "notion": return notionMetrics(data);
@@ -522,16 +529,21 @@ export function render(report: Report): string {
 }
 
 function main() {
-  const usage = "usage: build-report.ts DIR [--bots login,login] [--same-repo old=new ...]";
+  const usage = "usage: build-report.ts DIR [--bots login,login] [--same-repo old=new ...] [--ignore-files glob ...]";
   const { values, positionals } = parseArgs({
-    options: { bots: { type: "string", default: "" }, "same-repo": { type: "string", multiple: true, default: [] } },
+    options: {
+      bots: { type: "string", default: "" },
+      "same-repo": { type: "string", multiple: true, default: [] },
+      "ignore-files": { type: "string", multiple: true, default: [] },
+    },
     allowPositionals: true,
   });
   const [dir] = positionals;
   if (dir === undefined) fatal(usage);
   const bots = new Set(values.bots.split(",").map((b) => b.trim().toLowerCase()).filter(Boolean));
   const sameRepo = parseSameRepo(values["same-repo"], usage);
-  const report = build(dir, { bots, sameRepo });
+  const ignoreFiles = values["ignore-files"].flatMap((v) => v.split(",")).map((x) => x.trim()).filter(Boolean);
+  const report = build(dir, { bots, sameRepo, ignoreFiles });
   writeJson(join(dir, "metrics.json"), report);
   writeFileSync(join(dir, "report.html"), render(report));
   log(`wrote ${dir}/metrics.json and ${dir}/report.html; missing: ${report.missing.join(", ") || "none"}`);

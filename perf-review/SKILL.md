@@ -50,6 +50,7 @@ Run `node scripts/build-report.ts DIR` and read the counts and data notes before
 
 - The "automated PRs left out" list: a human PR wrongly flagged, or a machine user that slipped through. Count comment authors in `authored[].comments` to find machine users; pass them to `build-report.ts --bots a,b`.
 - The repo breakdown: a repo that was renamed or replaced during the two periods shows as two repos and skews the comparison. Pass `--same-repo old=new` to count them as one.
+- Largest merged PRs: lockfiles and standard generated or vendored files are excluded from diff sizes automatically. Pass `--ignore-files glob` to drop repo-specific data dumps or generated specs.
 - PRs with a non-empty `truncated` list hit a GraphQL page limit, so their comment counts are lower bounds.
 - Months with zero activity: a holiday, or a failed search.
 
@@ -65,6 +66,17 @@ Current period only.
 
 ## 5. Report
 
-Run `build-report.ts` again, with the same `--bots` and `--same-repo` flags. `report.html` has the comparison table with definitions, monthly charts, breakdowns, the top-scored messages per criterion, highlights, data notes, and linked PR and ticket lists. Open it locally. Ask before publishing it anywhere: it holds colleagues' names and messages.
+Run `build-report.ts` again, with the same `--bots`, `--same-repo`, and `--ignore-files` flags. `report.html` has the comparison table with definitions, monthly charts, breakdowns, the scored standouts per criterion, highlights, data notes, and searchable, sortable PR, ticket, and Notion lists. Open it locally. Ask before publishing it anywhere: it holds colleagues' names and messages.
 
 Report each number with its comparison, and say which sources were missing.
+
+## 6. Draft a review form (optional)
+
+When the user provides a self-review form or rubric:
+
+- Read `DIR/metrics.json`, not `report.html`. It holds everything the report shows, including `highlights`, year-over-year numbers, monthly standouts, details, and caveats.
+- Drill into `DIR/batches/*.txt` or `DIR/scores.jsonl` when you need full quotes or thread context (standout text in `metrics.json` is clipped to 280 characters).
+- Back every rating and claim with checked numbers (with their comparison) and clickable links to PRs, tickets, Slack threads, or Notion docs.
+- Use negative or tail signals (such as rising p90 review turnaround, large PRs, or low `empowering` counts) for honest growth sections instead of skipping them.
+- Name what the data cannot prove (OKR business outcomes, 1:1s, DMs, peer feedback) so the user can add them.
+- Follow [`write-well`](../write-well/SKILL.md).

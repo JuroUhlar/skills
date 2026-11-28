@@ -14,7 +14,7 @@ import { loadItems, prFacts, readCriteria, readScores, renderItem, standouts } f
 import { threadError } from "./collect-slack-threads.ts";
 import { combine, questions } from "./score-jev.ts";
 import { channelKind, threadOf } from "./collect-slack.ts";
-import { automatedReason, cleanBodyChars, inPeriod, isBot, isLockfile, median, monthChunks, percentile, prDiff, utcDay, weekdayHoursBetween } from "./common.ts";
+import { automatedReason, cleanBodyChars, globToRegExp, inPeriod, isBot, isIgnoredDiffFile, isLockfile, median, monthChunks, percentile, prDiff, utcDay, weekdayHoursBetween } from "./common.ts";
 import { batchTexts, pickItems } from "./prepare-batches.ts";
 import { saveToken } from "./notion-login.ts";
 import {
@@ -124,11 +124,29 @@ describe("dates", () => {
   });
 });
 
-describe("lockfiles and PR bodies", () => {
-  it("excludes dependency lockfiles from PR diff sizes and strips HTML comments from descriptions", () => {
+describe("lockfiles, generated files, and PR bodies", () => {
+  it("excludes lockfiles, generated/vendored files, and --ignore-files globs from PR diff sizes", () => {
     assert.ok(isLockfile("pnpm-lock.yaml") && isLockfile("sub/package-lock.json") && isLockfile("gradle.lockfile"));
     assert.equal(isLockfile("src/lock.ts"), false);
-    const diff = prDiff(merged({ additions: 1030, deletions: 510, files: [{ path: "pnpm-lock.yaml", additions: 1000, deletions: 500 }, { path: "src/a.ts", additions: 30, deletions: 10 }] }));
+    for (const p of [
+      "node_modules/prettier/index.mjs", "lib/go/apiv4/oas_json_gen.go", "lib/signal_fields_generated.json",
+      "ios/FingerprintApi.g.swift", "android/FingerprintApi.g.kt", "tests/__snapshots__/a.test.ts.snap",
+      ".github/actions/sync/dist/index.js", "pkg/api.pb.go",
+    ]) assert.ok(isIgnoredDiffFile(p), p);
+    for (const p of ["src/index.ts", "scripts/build.ts", "mintlify/docs.json"]) assert.equal(isIgnoredDiffFile(p), false, p);
+    const extra = [globToRegExp("data/*.txt"), globToRegExp("mintlify/reference/*.json")];
+    assert.ok(isIgnoredDiffFile("data/easylist.txt", extra));
+    assert.ok(isIgnoredDiffFile("mintlify/reference/api.json", extra));
+    assert.equal(isIgnoredDiffFile("data/sub/a.txt", extra), false);
+    const diff = prDiff(merged({
+      additions: 1530, deletions: 510,
+      files: [
+        { path: "pnpm-lock.yaml", additions: 1000, deletions: 500 },
+        { path: "lib/oas_gen.go", additions: 300, deletions: 0 },
+        { path: "data/easylist.txt", additions: 200, deletions: 0 },
+        { path: "src/a.ts", additions: 30, deletions: 10 },
+      ],
+    }), extra);
     assert.deepEqual(diff, { additions: 30, deletions: 10, lines: 40 });
     assert.equal(cleanBodyChars("<!-- template hint -->\n  "), 0);
     assert.equal(cleanBodyChars("<!-- hint -->Fix race condition"), 18);

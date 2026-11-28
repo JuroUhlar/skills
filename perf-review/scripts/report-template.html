@@ -24,7 +24,14 @@ td details summary{margin:4px 0 0;font-size:13px}tr.src details{font-weight:400}
 .hl-tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
 .hl-why{margin:0 0 8px;max-width:85ch;line-height:1.5}
 .hl-links{font-size:13px;color:var(--text-secondary);display:flex;flex-wrap:wrap;gap:4px 14px}
-.filters{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}
+.search-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.search{font:inherit;font-size:13.5px;padding:5px 10px;border-radius:7px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);width:min(320px,100%)}
+.search:focus{outline:2px solid var(--series-1);outline-offset:-1px}
+th.sort{cursor:pointer;user-select:none;white-space:nowrap}
+th.sort:hover{color:var(--text-primary)}
+th.sort[aria-sort="ascending"]::after{content:" ▲";font-size:10px}
+th.sort[aria-sort="descending"]::after{content:" ▼";font-size:10px}
 .pill{cursor:pointer;font:inherit;font-size:12.5px;line-height:1.4;padding:3px 10px;border-radius:99px;background:var(--surface-1);border:1px solid var(--border);color:var(--text-secondary)}
 .pill:hover{border-color:var(--series-1);color:var(--text-primary)}
 .pill.active{background:var(--series-1);border-color:var(--series-1);color:#fff}
@@ -205,22 +212,40 @@ if (breakdowns.length) {
 const safeUrl = (u) => /^https?:\/\//i.test(String(u)) ? u : '#';
 const link = (url, text) => `<a href="${esc(safeUrl(url))}" target="_blank" rel="noopener">${esc(text)}</a>`;
 
-// Jev scores: stacked monthly standouts chart + all standout messages per criterion, collapsed by default.
+// Jev scores: stacked monthly standouts chart + searchable, collapsible standout messages per criterion.
 const CATEGORY_COLORS = ['#257de0', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4', '#ec4899', '#84cc16'];
 if (m.scores && m.scores.scored) {
   const clipText = (t) => t.length > 280 ? `${t.slice(0, 280)}…` : t;
   const renderScore = (s) => `<div class="hl"><div class="score-row"><span class="tag">${s.score.toFixed(1)}</span>${link(s.url, `${s.where}, ${String(s.at).slice(0, 10)}`)}</div><div class="warn">${esc(clipText(s.text))}</div></div>`;
+  const renderScoreBody = (items, searching) => {
+    if (!items.length) return `<div class="warn">${searching ? 'No matching standouts.' : 'None met the minimum score.'}</div>`;
+    if (searching) return items.map(renderScore).join('');
+    const first = items.slice(0, 10), rest = items.slice(10);
+    return first.map(renderScore).join('') + (rest.length ? `<details><summary>Show remaining ${rest.length} standouts</summary>${rest.map(renderScore).join('')}</details>` : '');
+  };
   const criteriaLink = m.scores.criteria_url && /^(https?|file):\/\//i.test(String(m.scores.criteria_url))
     ? ` See the <a href="${esc(m.scores.criteria_url)}" target="_blank" rel="noopener">Jev criteria</a>.`
     : '';
-  const cards = Object.entries(m.scores.top).map(([k, items]) => {
-    const first = items.slice(0, 10), rest = items.slice(10);
-    const body = !items.length
-      ? `<div class="warn">None met the minimum score.</div>`
-      : first.map(renderScore).join('') + (rest.length ? `<details><summary>Show remaining ${rest.length} standouts</summary>${rest.map(renderScore).join('')}</details>` : '');
-    return `<details class="card"><summary><strong>${esc(k)}</strong> <span class="warn">${m.scores.strong[k]} standouts</span>${m.scores.about?.[k] ? `<div class="warn">${esc(m.scores.about[k])}</div>` : ''}</summary>${body}</details>`;
-  }).join('');
-  app.append($(`<h2>Scored messages</h2><p class="sub"><a href="https://docs.typesafe.ai/primitives/score.md" target="_blank" rel="noopener">Jev</a> scored ${m.scores.scored.toLocaleString()} Slack messages and Notion comments, each with its thread. A standout is in the top 5% for its criterion and meets its minimum score.${criteriaLink} Expand any criterion to inspect its standouts.</p><div id="standout-monthly"></div><div class="grid wide">${cards}</div>`));
+  const entries = Object.entries(m.scores.top);
+  const cards = entries.map(([k, items]) => `<details class="card" data-crit="${esc(k)}"><summary><strong>${esc(k)}</strong> <span class="warn" data-count>${m.scores.strong[k]} standouts</span>${m.scores.about?.[k] ? `<div class="warn">${esc(m.scores.about[k])}</div>` : ''}</summary><div data-body>${renderScoreBody(items, false)}</div></details>`).join('');
+  app.append($(`<h2>Scored messages</h2><p class="sub"><a href="https://docs.typesafe.ai/primitives/score.md" target="_blank" rel="noopener">Jev</a> scored ${m.scores.scored.toLocaleString()} Slack messages and Notion comments, each with its thread. A standout is in the top 5% for its criterion and meets its minimum score.${criteriaLink} Expand any criterion to inspect its standouts.</p><div id="standout-monthly"></div><div class="search-bar"><input type="search" class="search" id="score-search" placeholder="Search standouts by text, channel, or date…" aria-label="Search scored messages"><span class="warn" id="score-search-status"></span></div><div class="grid wide" id="score-cards">${cards}</div>`));
+  const scoreSearch = document.getElementById('score-search');
+  const scoreStatus = document.getElementById('score-search-status');
+  const scoreCardEls = [...document.querySelectorAll('#score-cards > details.card')];
+  scoreSearch.addEventListener('input', () => {
+    const q = scoreSearch.value.trim().toLowerCase();
+    let totalMatches = 0;
+    for (const card of scoreCardEls) {
+      const k = card.dataset.crit;
+      const items = m.scores.top[k] || [];
+      const matched = q ? items.filter((s) => `${s.where} ${String(s.at).slice(0, 10)} ${s.text}`.toLowerCase().includes(q)) : items;
+      totalMatches += matched.length;
+      card.querySelector('[data-count]').textContent = q ? `${matched.length} / ${m.scores.strong[k]} matching` : `${m.scores.strong[k]} standouts`;
+      card.querySelector('[data-body]').innerHTML = renderScoreBody(matched, Boolean(q));
+      if (q) card.open = matched.length > 0;
+    }
+    scoreStatus.textContent = q ? `${totalMatches} match${totalMatches === 1 ? '' : 'es'} across criteria` : '';
+  });
   const sm = m.scores.monthly;
   if (sm && cur.from) {
     const keys = Object.keys(sm);
@@ -240,33 +265,90 @@ if (m.scores && m.scores.scored) {
 
 if (window.echarts) { draw(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw); }
 
-// Highlights with interactive tag filter pills
+// Highlights with interactive tag filter pills and keyword search
 if (m.highlights.length) {
   const tagCounts = new Map();
   for (const h of m.highlights) for (const t of h.tags) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
   const sortedTags = [...tagCounts].sort((a, b) => b[1] - a[1]);
   const pills = [`<button type="button" class="pill active" data-tag="">All (${m.highlights.length})</button>`, ...sortedTags.map(([t, n]) => `<button type="button" class="pill" data-tag="${esc(t)}">${esc(t)} (${n})</button>`)].join('');
   const listHtml = m.highlights.map(h => `<div class="hl" data-tags="${esc(h.tags.join(' '))}"><div class="hl-head"><span class="hl-title">${esc(h.title)}</span><span class="hl-date">${esc(h.at)}</span></div><div class="hl-tags">${h.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div><p class="hl-why">${esc(h.why)}</p><div class="hl-links">${h.links.map(l => link(l.url, l.label || l.url)).join('')}</div></div>`).join('');
-  app.append($(`<h2>Highlights</h2><p class="sub">LLM-extracted and summarized from all scored standout messages above, grouped into one entry per effort.</p><div class="filters" id="hl-filters">${pills}</div><div class="card" id="hl-list">${listHtml}</div>`));
+  app.append($(`<h2>Highlights</h2><p class="sub">LLM-extracted and summarized from all scored standout messages above, grouped into one entry per effort.</p><div class="search-bar"><input type="search" class="search" id="hl-search" placeholder="Search highlights…" aria-label="Search highlights"><span class="warn" id="hl-status"></span></div><div class="filters" id="hl-filters">${pills}</div><div class="card" id="hl-list">${listHtml}<div class="warn" id="hl-empty" style="display:none">No matching highlights.</div></div>`));
   const filters = document.getElementById('hl-filters');
+  const hlSearch = document.getElementById('hl-search');
+  const hlStatus = document.getElementById('hl-status');
+  const hlEmpty = document.getElementById('hl-empty');
   const hlItems = [...document.querySelectorAll('#hl-list .hl')];
+  let activeTag = '';
+  const applyHlFilter = () => {
+    const q = hlSearch.value.trim().toLowerCase();
+    let shown = 0;
+    for (const el of hlItems) {
+      const okTag = !activeTag || el.dataset.tags.split(' ').includes(activeTag);
+      const okQuery = !q || el.textContent.toLowerCase().includes(q);
+      const show = okTag && okQuery;
+      el.style.display = show ? '' : 'none';
+      if (show) shown++;
+    }
+    hlEmpty.style.display = shown ? 'none' : '';
+    hlStatus.textContent = q || activeTag ? `Showing ${shown} of ${hlItems.length}` : '';
+  };
   filters.addEventListener('click', (e) => {
     const btn = e.target.closest('button.pill');
     if (!btn) return;
-    const tag = btn.dataset.tag;
+    activeTag = btn.dataset.tag;
     for (const b of filters.querySelectorAll('button.pill')) b.classList.toggle('active', b === btn);
-    for (const el of hlItems) el.style.display = !tag || el.dataset.tags.split(' ').includes(tag) ? '' : 'none';
+    applyHlFilter();
   });
+  hlSearch.addEventListener('input', applyHlFilter);
 }
 
-// Detail lists: rows are {url, title, at, ...extra columns}, newest first.
-const detail = (summary, rows) => {
-  if (!rows.length) return '';
-  const extra = Object.keys(rows[0]).filter(k => !['url', 'title', 'at'].includes(k));
-  const isNum = (k) => typeof rows[0][k] === 'number';
-  const sorted = rows.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  return `<details><summary>${rows.length} ${esc(summary)}</summary><div class="card"><table><thead><tr><th>Title</th>${extra.map(k => `<th${isNum(k) ? ' class="num"' : ''}>${esc(k)}</th>`).join('')}<th>Date</th></tr></thead><tbody>${sorted.map(r => `<tr><td>${link(r.url, r.title)}</td>${extra.map(k => `<td${isNum(k) ? ' class="num"' : ''}>${esc(r[k])}</td>`).join('')}<td>${esc(String(r.at).slice(0, 10))}</td></tr>`).join('')}</tbody></table></div></details>`;
-};
-const details = current.flatMap(s => Object.entries(s.details || {}).map(([summary, rows]) => detail(summary, rows))).join('');
-if (details) app.append($(`<h2>Details</h2>${details}`));
+// Detail lists: rows are {url, title, at, ...extra columns}, searchable and sortable by clicking any column header.
+const detailItems = current.flatMap(s => Object.entries(s.details || {}).filter(([, rows]) => rows.length));
+if (detailItems.length) {
+  app.append($(`<h2>Details</h2><div id="details-wrap"></div>`));
+  const wrap = document.getElementById('details-wrap');
+  for (const [summary, rows] of detailItems) {
+    const extra = Object.keys(rows[0]).filter(k => !['url', 'title', 'at'].includes(k));
+    const cols = [
+      {key: 'title', label: 'Title', num: false},
+      ...extra.map(k => ({key: k, label: k, num: typeof rows[0][k] === 'number'})),
+      {key: 'at', label: 'Date', num: false},
+    ];
+    let sortKey = 'at', sortDir = -1, query = '';
+    const box = $(`<details><summary>${rows.length} ${esc(summary)}</summary><div class="card"><div class="search-bar"><input type="search" class="search" placeholder="Filter ${esc(summary)}…" aria-label="Filter ${esc(summary)}"><span class="warn" data-status></span></div><table><thead><tr>${cols.map(c => `<th class="sort${c.num ? ' num' : ''}" data-key="${esc(c.key)}"${c.key === sortKey ? ' aria-sort="descending"' : ''}>${esc(c.label)}</th>`).join('')}</tr></thead><tbody></tbody></table></div></details>`);
+    const tbody = box.querySelector('tbody');
+    const statusEl = box.querySelector('[data-status]');
+    const input = box.querySelector('input.search');
+    const headers = [...box.querySelectorAll('th.sort')];
+    const rowSearchText = new Map(rows.map(r => [r, cols.map(c => c.key === 'at' ? String(r.at).slice(0, 10) : String(r[c.key] ?? '')).join(' ').toLowerCase()]));
+    const renderRows = () => {
+      const col = cols.find(c => c.key === sortKey) || cols[cols.length - 1];
+      const filtered = query ? rows.filter(r => rowSearchText.get(r).includes(query)) : rows.slice();
+      filtered.sort((a, b) => {
+        if (col.num) return sortDir * ((Number(a[col.key]) || 0) - (Number(b[col.key]) || 0));
+        return sortDir * String(a[col.key] ?? '').localeCompare(String(b[col.key] ?? ''), undefined, {numeric: true, sensitivity: 'base'});
+      });
+      tbody.innerHTML = filtered.length
+        ? filtered.map(r => `<tr><td>${link(r.url, r.title)}</td>${extra.map(k => `<td${typeof rows[0][k] === 'number' ? ' class="num"' : ''}>${esc(typeof r[k] === 'number' ? r[k].toLocaleString() : r[k])}</td>`).join('')}<td>${esc(String(r.at).slice(0, 10))}</td></tr>`).join('')
+        : `<tr><td colspan="${cols.length}" class="warn">No matching rows.</td></tr>`;
+      statusEl.textContent = query ? `Showing ${filtered.length} of ${rows.length}` : '';
+      for (const th of headers) {
+        if (th.dataset.key === sortKey) th.setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending');
+        else th.removeAttribute('aria-sort');
+      }
+    };
+    for (const th of headers) {
+      th.addEventListener('click', () => {
+        const key = th.dataset.key;
+        const col = cols.find(c => c.key === key);
+        if (sortKey === key) sortDir = -sortDir;
+        else { sortKey = key; sortDir = col?.num || key === 'at' ? -1 : 1; }
+        renderRows();
+      });
+    }
+    input.addEventListener('input', () => { query = input.value.trim().toLowerCase(); renderRows(); });
+    renderRows();
+    wrap.append(box);
+  }
+}
 </script></body></html>
