@@ -174,3 +174,8 @@ Default to P1 or P2. Code smells are P2 or P3 unless they cause a real bug.
 4. **Dismissed:** dropped findings with one line and reason each (including items dropped because of prior discussion) so the user can override.
 5. **Declined to judge and Open questions:** behaviors left out under Intent and tests, plus blockers or ambiguities only.
 6. **Summary:** one paragraph with the verdict (`approve`, `approve with follow-ups`, or `request changes`) and final finding counts for each review area after merging duplicates.
+
+## Next
+
+- When reviewing someone else's PR, offer to stage the findings the user picks with [`pr-comments`](../pr-comments/SKILL.md). Never post comments automatically.
+- When reviewing your own changes, offer to commit with [`commit-rules`](../commit-rules/SKILL.md) or open a draft PR with [`stage-pr`](../stage-pr/SKILL.md).

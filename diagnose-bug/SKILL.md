@@ -12,6 +12,13 @@ metadata:
 
 Phases run in order. Skip one only with a stated reason.
 
+## CI failure fast-path
+
+When asked why a CI run, deploy, or job failed, read the failing job's log first (`gh run view --log-failed` or the linked CI URL) before building a local loop.
+
+- **Clear cause in the log** (for example, a missing env var, a failing lint check, or a third-party outage): report the exact failing command and error output. Stop if the user only asked why, or confirm locally and fix if they asked for a fix.
+- **Opaque or flaky failure** (such as a race condition, a pass-locally failure, or an unclear crash): carry the failing command, commit SHA, and environment details straight into Phase 1 below.
+
 ## 1. Build a feedback loop
 
 The loop is the skill. With a command that goes red on _this_ bug, bisection and hypotheses become mechanical. Without one, reading code won't save you. Spend most effort here.

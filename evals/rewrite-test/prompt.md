@@ -1,5 +1,5 @@
 ---
-max_turns: 3
+max_turns: 1
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 This test mocks half the module and breaks on every refactor. Rewrite it.

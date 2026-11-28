@@ -39,7 +39,7 @@ Or copy a skill folder into `~/.claude/skills/`. Then run [`setup/install.sh`](s
 
 ### Entry point
 
-* [`pmode`](pmode/SKILL.md) triggers when a conversation opens with a task, issue, or bug. It picks a playbook (bug fix, feature, gardening) and offers the skills below in order. Questions and trivial edits skip it.
+* [`pmode`](pmode/SKILL.md) triggers when a conversation opens with a multi-step engineering task, such as a feature, bug fix, or refactor. It picks a playbook and runs the skills below in order, pausing at decision gates. Single-job requests (PR reviews, CI debugging, standalone test rewrites), questions, and trivial edits skip it.
 
 ### Building non-trivial stuff
 
@@ -115,7 +115,7 @@ Invoke only by name; not yet linked from other skills.
 
 ## Evals
 
-[`evals/`](evals) checks which skill loads for typical opening prompts. Each run is a real model call on your account (about $0.12 per case). To run it against the working tree:
+[`evals/`](evals) checks which skill loads for typical opening prompts. Each run is a real model call on your account (about $0.03 per case on Sonnet). To run it against the working tree:
 
 ```
 npm run eval
@@ -128,8 +128,8 @@ It bundles the public skills into a temporary plugin and runs `claude plugin eva
 - `--runs 1` instead of the default 3. Pass `--runs 3` to measure a trigger rate.
 - `--max-cost-usd 3` stops the run at that cost.
 - `--case 'control-*'` or `--case bug-issue` runs only the cases a change affects.
-- `--model sonnet` costs about a third less than Opus. Skill choice differs by model, so confirm description changes with `-- --model opus`.
-- Cases stop after `max_turns: 3`, and graders are free `tool_used` checks, not paid LLM judges.
+- `--model sonnet` is the default (more than 2x cheaper than Opus). Pass `-- --model opus` only when investigating an Opus-specific routing miss.
+- Cases stop after `max_turns: 1`, and graders are free `tool_used` checks, not paid LLM judges.
 - Run it by hand after changing a description, not in CI on every push.
 
 ## Inspiration

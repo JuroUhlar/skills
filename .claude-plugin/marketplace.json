@@ -282,7 +282,7 @@
     },
     {
       "name": "pmode",
-      "description": "Load this first, before any other skill (including diagnose-bug and tdd) and before reading or searching code, whenever a conversation opens with a coding task, such as an issue, ticket, bug report, pasted error, failing CI run, failing or flaky test, a PR to review, a feature the user wants (\"I want to add X\"), or a request to build, add, change, fix, or refactor something. Skip for questions and trivial edits (typo, config value, dependency bump). Also when the user invokes pmode.",
+      "description": "Load this first, before reading or searching code, when a conversation opens with a multi-step engineering task, such as building a feature (\"I want to add X\"), fixing a reported bug or ticket end to end, refactoring a module, writing or reviewing a design doc or RFC, or gardening a codebase. Skip for single-job requests that have their own skill (reviewing a PR or diff, diagnosing a CI failure or error, rewriting a test, committing, opening a PR, or writing ordinary prose), questions, and trivial edits. Also use when the user invokes pmode.",
       "source": "./pmode",
       "strict": false,
       "skills": [

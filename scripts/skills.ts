@@ -201,7 +201,7 @@ function runEvals(extraArgs: string[]): number {
     }
   }
   const outputDir = join(ROOT, "evals", "results", new Date().toISOString().replaceAll(":", "-"));
-  // Sonnet keeps runs cheap. Skill choice differs by model, so pass `--model opus` to confirm on Opus.
+  // Sonnet is the default to keep runs cheap; pass `--model opus` only for Opus-specific routing bugs.
   const args = ["plugin", "eval", plugin, "--model", "sonnet", "--ablation", "none", "--runs", "1", "--max-cost-usd", "3",
     "--no-publish", "--trust-plugin", "--output-dir", outputDir, ...extraArgs];
   return spawnSync("claude", args, { stdio: "inherit" }).status ?? 1;

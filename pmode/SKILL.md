@@ -1,6 +1,6 @@
 ---
 name: pmode
-description: Load this first, before any other skill (including diagnose-bug and tdd) and before reading or searching code, whenever a conversation opens with a coding task, such as an issue, ticket, bug report, pasted error, failing CI run, failing or flaky test, a PR to review, a feature the user wants ("I want to add X"), or a request to build, add, change, fix, or refactor something. Skip for questions and trivial edits (typo, config value, dependency bump). Also when the user invokes pmode.
+description: Load this first, before reading or searching code, when a conversation opens with a multi-step engineering task, such as building a feature ("I want to add X"), fixing a reported bug or ticket end to end, refactoring a module, writing or reviewing a design doc or RFC, or gardening a codebase. Skip for single-job requests that have their own skill (reviewing a PR or diff, diagnosing a CI failure or error, rewriting a test, committing, opening a PR, or writing ordinary prose), questions, and trivial edits. Also use when the user invokes pmode.
 metadata:
   inspiration:
     - https://github.com/cursor/plugins/tree/main/pstack/skills/poteto-mode
@@ -8,70 +8,93 @@ metadata:
 
 # Poteto mode
 
-Match the task to one playbook, then run the playbook's skills in order.
+Match a multi-step engineering task to one playbook, then run its skills in order.
 
 ## Start
 
-1. If the user linked an issue, ticket, or PR, read it first, including comments.
-2. Pick one playbook before the first tool call, even when the user listed the steps or named skills. Say it in one line: "Playbook: bug fix, because the export throws on empty input." Small change no playbook fits: `Playbook: none`, then the steps.
-3. Ask once, in one message, for what the request leaves out and you can't find yourself. Skip what's already stated:
-   - What done means: which environments, browsers, or devices must pass, and whose review (CI, bot, human).
-   - Where the source of involved dependencies lives (a local SDK or service checkout), so you read it instead of inferring behavior from experiments.
-   - Calls the user can make up front: commit and push on your own, new PR or reuse an existing one, manual checks they'll run themselves.
-4. Copy the playbook's steps into the todo list, verbatim.
-5. Work that will be pushed: rename the branch now per [`commit-rules`](../commit-rules/SKILL.md#branch-naming-conventions), not at the first push.
-6. Before each step, offer it and wait for the user's go-ahead, then run it with its skill. A skipped step stays in the list as `skip: <reason>`. Offer the playbook's next step instead of the one in a skill's "Next" section.
+1. If the user linked an issue, ticket, or PR, read it first, including comments. Otherwise pick the playbook before searching the codebase.
+2. Pick one playbook and state it in one line before starting the work (for example, `"Playbook: bug fix, because CSV export throws on empty input."`). If no playbook fits, name the closest one, explain what does not fit, and confirm a short step list with the user.
+3. Ask once, in one message, for missing details you cannot look up yourself (skip anything already stated):
+   - What counts as done (target environments and required reviewers).
+   - Where local checkouts of involved dependencies or services live, so you read their source instead of guessing.
+   - Up-front calls (whether to commit or push, open or reuse a PR, and which checks the user will run).
+4. Copy the playbook's steps into your todo list. Record any skipped step as `skip: <reason>`.
+5. When you will push the work, rename the branch now per [`commit-rules#branch-naming-conventions`](../commit-rules/SKILL.md#branch-naming-conventions) instead of waiting until the first push.
+
+## Pacing and AFK mode
+
+- **Pause at decision gates:** wait for user confirmation after alignment (`grill-me`), after writing a spec or ticket list (`to-spec`, `to-tickets`), before a large refactor plan, and before irreversible actions (pushing, deploying, or opening a PR).
+- **Flow through execution:** once the direction is confirmed, run build, verification, and self-review steps back to back without asking permission between each one. Follow the playbook's order instead of a skill's own `Next` section.
+- **AFK mode:** when the user says they are stepping away or asks you to run unattended, load [`orchestrator`](../orchestrator/SKILL.md). Ask once up front for every product call, credential, or boundary they want (such as stopping at local commits versus opening a draft PR), then run the playbook without pausing between phases. Log any ruling you make yourself so they can audit it later.
 
 ## Load each step's skill
 
-Load the skill with the skill tool. Some skills are manual-only, so the tool refuses them; then read the linked `SKILL.md` and follow it.
+Load each skill with the skill tool. Some skills are manual-only, so when the skill tool refuses one, read the linked `SKILL.md` directly and follow it.
 
 ## Playbooks
 
 ### Bug fix
 
-Something is broken, throwing, failing, flaky, or slow.
+Something is broken, failing, or slow, and the goal is to ship a fix.
 
-1. [`diagnose-bug`](../diagnose-bug/SKILL.md) through its fix phase. Write the regression test per [`tdd`](../tdd/SKILL.md).
-2. [`verify-with-proof`](../verify-with-proof/SKILL.md) that the user's symptom is gone on the running build.
-3. [`code-review`](../code-review/SKILL.md) of your own diff.
-4. [`commit-rules`](../commit-rules/SKILL.md).
+1. Run [`diagnose-bug`](../diagnose-bug/SKILL.md) through its fix phase, writing the regression test per [`tdd`](../tdd/SKILL.md).
+2. Run [`verify-with-proof`](../verify-with-proof/SKILL.md) to prove the symptom is gone on the running build.
+3. Run [`code-review`](../code-review/SKILL.md) on your own diff.
+4. Finish with [`commit-rules`](../commit-rules/SKILL.md).
 
 ### Feature
 
-New or changed behavior that needs decisions: unclear requirements, a new interface, or more than one reasonable design.
+New or changed behavior with unclear requirements, a new interface, or more than one reasonable design.
 
-1. [`grill-me`](../grill-me/SKILL.md) until the user confirms a shared understanding.
-2. [`to-spec`](../to-spec/SKILL.md).
-3. [`to-tickets`](../to-tickets/SKILL.md), only if the spec doesn't fit one session.
-4. [`tdd`](../tdd/SKILL.md) at the spec's interfaces, one ticket at a time.
-5. [`verify-with-proof`](../verify-with-proof/SKILL.md) against each behavior in the spec.
-6. [`code-review`](../code-review/SKILL.md) of your own diff.
-7. [`commit-rules`](../commit-rules/SKILL.md).
+1. Run [`grill-me`](../grill-me/SKILL.md) until the user confirms a shared understanding. *(Decision gate)*
+2. Write the spec with [`to-spec`](../to-spec/SKILL.md). *(Decision gate)*
+3. Split the spec with [`to-tickets`](../to-tickets/SKILL.md) only if it does not fit one session. *(Decision gate)*
+4. Build at the spec's interfaces with [`tdd`](../tdd/SKILL.md), one ticket at a time.
+5. Prove each behavior in the spec with [`verify-with-proof`](../verify-with-proof/SKILL.md).
+6. Review your own diff with [`code-review`](../code-review/SKILL.md).
+7. Finish with [`commit-rules`](../commit-rules/SKILL.md).
 
-### PR review
+### Refactor
 
-Review someone else's pull request.
+Restructure existing code without changing external behavior.
 
-1. [`code-review`](../code-review/SKILL.md).
-2. [`pr-comments`](../pr-comments/SKILL.md) to stage the findings the user picks. Never post.
+1. Pin current behavior before moving code, using existing tests, new tests per [`tdd`](../tdd/SKILL.md), or a baseline check per [`verify-with-proof`](../verify-with-proof/SKILL.md).
+2. Plan the target structure with [`core-principles`](../core-principles/SKILL.md) and [`improve-codebase-architecture`](../improve-codebase-architecture/SKILL.md). *(Decision gate for large restructures)*
+3. Refactor in small green steps so each commit stays working.
+4. Prove behavior is unchanged with [`verify-with-proof`](../verify-with-proof/SKILL.md).
+5. Review your own diff with [`code-review`](../code-review/SKILL.md).
+6. Finish with [`commit-rules`](../commit-rules/SKILL.md).
+
+### Design doc or RFC
+
+Think through and write or review a technical design doc, RFC, or PRD. Ordinary docs and memos go straight to [`write-well`](../write-well/SKILL.md).
+
+**Create:**
+1. Run [`grill-me`](../grill-me/SKILL.md) to settle open choices and trade-offs. *(Decision gate)*
+2. Draft the document with [`write-well`](../write-well/SKILL.md), using [`to-spec`](../to-spec/SKILL.md) for interfaces and observable behavior and [`core-principles`](../core-principles/SKILL.md) for architecture choices.
+3. Optionally ask [`council`](../council/SKILL.md) for an independent second opinion on high-stakes trade-offs, or publish to Notion with [`edit-notion-page`](../edit-notion-page/SKILL.md) if asked.
+
+**Review:**
+1. Check the design against [`core-principles`](../core-principles/SKILL.md) for missing failure modes, unclear boundaries, and unnecessary complexity.
+2. Check clarity and concrete claims with [`write-well`](../write-well/SKILL.md).
+3. Optionally run [`council`](../council/SKILL.md) to challenge assumptions from another model.
 
 ### Gardening
 
-Improve the codebase itself rather than one behavior. Use the matching skill:
+Improve the codebase itself rather than one user-facing behavior. Use the matching skill:
 
 - [`improve-codebase-architecture`](../improve-codebase-architecture/SKILL.md)
 - [`improve-codebase-docs`](../improve-codebase-docs/SKILL.md)
 - [`improve-codebase-guardrails`](../improve-codebase-guardrails/SKILL.md)
 - [`create-verification-skill`](../create-verification-skill/SKILL.md)
 
-### No playbook fits
-
-Name the closest playbook and what doesn't fit. Propose steps and confirm them with the user before starting.
-
 ## Throughout
 
 - Design and refactor decisions: [`core-principles`](../core-principles/SKILL.md).
-- Prose: [`write-well`](../write-well/SKILL.md).
-- Long or multi-step work, or the user is away: [`orchestrator`](../orchestrator/SKILL.md).
-- Open or update a PR only when the user asks: [`stage-pr`](../stage-pr/SKILL.md), [`visual-pr-description`](../visual-pr-description/SKILL.md), [`pr-comments`](../pr-comments/SKILL.md).
+- Longer prose and docs: [`write-well`](../write-well/SKILL.md).
+- Long, parallel, or unattended work: [`orchestrator`](../orchestrator/SKILL.md).
+- Rough prompt that needs deeper framing before starting: [`reframe`](../reframe/SKILL.md).
+- Independent second opinion on a hard call: [`council`](../council/SKILL.md).
+- Visual summaries and walkthroughs: [`show-me`](../show-me/SKILL.md) and [`explain-diff`](../explain-diff/SKILL.md).
+- Opening or updating a PR (only when the user asks): [`stage-pr`](../stage-pr/SKILL.md), [`visual-pr-description`](../visual-pr-description/SKILL.md), and [`pr-comments`](../pr-comments/SKILL.md).
+- Pausing mid-task or wrapping up a session: [`handoff`](../handoff/SKILL.md) to pass state to a new session, or [`reflect`](../reflect/SKILL.md) to capture durable lessons.
