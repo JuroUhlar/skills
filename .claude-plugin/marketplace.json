@@ -17,7 +17,6 @@
         "./audit-chat-history",
         "./browser-tools",
         "./claude-security-projects",
-        "./code-comments",
         "./code-review",
         "./commit-rules",
         "./core-principles",
@@ -133,15 +132,6 @@
       "name": "claude-security-projects",
       "description": "Use when creating, configuring, or auditing Claude Security projects (claude.ai/security), or when the Claude Security connector can't set something you need, such as excluded folders or context-only repositories.",
       "source": "./claude-security-projects",
-      "strict": false,
-      "skills": [
-        "./"
-      ]
-    },
-    {
-      "name": "code-comments",
-      "description": "Use when writing, editing, or reviewing comments in code, including doc comments and lint suppressions.",
-      "source": "./code-comments",
       "strict": false,
       "skills": [
         "./"

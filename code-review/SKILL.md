@@ -58,6 +58,7 @@ PRs: don't run the suite or lint unless asked; assume CI passes. Targeted repros
 - Pass-through wrappers; `any`/casts/silent fallbacks covering an unclear invariant.
 - New API with the old one kept alive despite no external consumers.
 - File pushed past ~1k lines.
+- Comments: keep only public API contracts, linked external "why", and line-scoped suppressions with a reason; flag narration, change history, PR/chat refs, commented-out code, and unlinked TODOs.
 
 **Production** (ship risk only; skip style, naming, smells, pure "not in spec"):
 1. Regressions: what previously safe behavior could this break? Edge cases, failure paths, silent behavior changes, broken invariants. Trace entry → validation → auth → transform → persist → output.

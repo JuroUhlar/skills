@@ -72,6 +72,6 @@ Name the closest playbook and what doesn't fit. Propose steps and confirm them w
 ## Throughout
 
 - Design and refactor decisions: [`core-principles`](../core-principles/SKILL.md).
-- Prose: [`write-well`](../write-well/SKILL.md). Code comments: [`code-comments`](../code-comments/SKILL.md).
+- Prose: [`write-well`](../write-well/SKILL.md).
 - Long or multi-step work, or the user is away: [`orchestrator`](../orchestrator/SKILL.md).
 - Open or update a PR only when the user asks: [`stage-pr`](../stage-pr/SKILL.md), [`visual-pr-description`](../visual-pr-description/SKILL.md), [`pr-comments`](../pr-comments/SKILL.md).
