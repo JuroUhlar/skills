@@ -280,6 +280,12 @@ const notionComment = object({
   text: string,
 });
 
+const notionDiscussionComment = object({
+  at: timestamp,
+  by_you: withDefault(boolean, () => false),
+  text: string,
+});
+
 export const notionFile = object({
   source: literal("notion"),
   user: string,
@@ -289,6 +295,8 @@ export const notionFile = object({
   pages_created: withDefault(array(notionPage), () => []),
   pages_edited: withDefault(array(notionPage), () => []),
   comments: withDefault(array(notionComment), () => []),
+  /** Full discussions the user commented in during the period, keyed by discussion id, for reply context. */
+  discussions: withDefault<Record<string, Infer<typeof notionDiscussionComment>[]>>(record(array(notionDiscussionComment)), () => ({})),
 });
 export type NotionFile = Infer<typeof notionFile>;
 

@@ -10,7 +10,7 @@ Find messages that show {NAME} acting with judgment or initiative, for a perform
 
 - Moved work forward without being assigned it: acted on a suggestion, volunteered, or started a tool, process fix, or cleanup.
 - Found a root cause, a risk, or a flaw others missed.
-- Shaped a technical design or architecture, weighing options and long-term cost.
+- Shaped a technical or process design, weighing options and long-term cost.
 - Owned a call instead of asking permission or escalating, or left a colleague the call on their own work.
 - Unblocked or taught others; answered a hard question for another team.
 - Shipped or announced a result with its impact.

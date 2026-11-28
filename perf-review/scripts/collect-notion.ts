@@ -163,6 +163,7 @@ const decode = (s: string) => s.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, e: s
 export const htmlToText = (html: string) => decode(html.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")).trim();
 
 type Comment = NotionFile["comments"][number];
+type DiscussionComment = NotionFile["discussions"][string][number];
 type Discussion = { id: string; resolved: boolean; nextCursor: string | null; comments: { at: Timestamp; byYou: boolean; text: string }[] };
 
 export function parseDiscussions(text: string): { discussions: Discussion[]; omitted: number } {
@@ -187,7 +188,7 @@ export function parseDiscussions(text: string): { discussions: Discussion[]; omi
   return { discussions, omitted: Math.max(0, omitted) };
 }
 
-async function commentsOn(mcp: Mcp, page: Page, period: Period, warnings: string[]): Promise<Comment[]> {
+async function commentsOn(mcp: Mcp, page: Page, period: Period, warnings: string[], discussions: Record<string, DiscussionComment[]>): Promise<Comment[]> {
   const first = parseDiscussions(await mcp.call("notion-get-comments", { page_id: page.id, include_resolved: true }));
   if (first.omitted) warnings.push(`${first.omitted} discussions on "${page.title}" were not shown`);
   const out: Comment[] = [];
@@ -198,8 +199,10 @@ async function commentsOn(mcp: Mcp, page: Page, period: Period, warnings: string
       all.push(...(more?.comments ?? []));
       cursor = more?.nextCursor ?? null;
     }
-    for (const c of all) {
-      if (c.byYou && inPeriod(c.at, period)) out.push({ page_id: page.id, page_title: page.title, page_url: page.url, discussion: d.id, at: c.at, resolved: d.resolved, text: c.text });
+    const mine = all.filter((c) => c.byYou && inPeriod(c.at, period));
+    if (mine.length && d.id) discussions[d.id] = all.map(({ at, byYou, text }) => ({ at, by_you: byYou, text }));
+    for (const c of mine) {
+      out.push({ page_id: page.id, page_title: page.title, page_url: page.url, discussion: d.id, at: c.at, resolved: d.resolved, text: c.text });
     }
   }
   return out;
@@ -224,7 +227,8 @@ async function main() {
 
   const pages = new Map([...pagesCreated, ...pagesEdited].map((p) => [p.id, p]));
   const comments: Comment[] = [];
-  for (const page of pages.values()) comments.push(...await commentsOn(mcp, page, period, warnings));
+  const discussions: Record<string, DiscussionComment[]> = {};
+  for (const page of pages.values()) comments.push(...await commentsOn(mcp, page, period, warnings, discussions));
   comments.sort((a, b) => a.at.localeCompare(b.at));
 
   const file: NotionFile = {
@@ -235,7 +239,7 @@ async function main() {
       "Comments are only those on pages the user created or edited in the period.",
       ...warnings,
     ].join(" "),
-    pages_created: pagesCreated, pages_edited: pagesEdited, comments,
+    pages_created: pagesCreated, pages_edited: pagesEdited, comments, discussions,
   };
   writeJson(out, file);
   log(`wrote ${out}: ${pagesCreated.length} pages created, ${pagesEdited.length} edited, ${comments.length} comments`);

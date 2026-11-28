@@ -124,11 +124,27 @@ export function loadItems(dir: string, before = 3, sameRepo: ReadonlyMap<string,
     const reactions = reactionsOn(m, threads) ?? {};
     items.push({ id: m.permalink, source: "slack", at: m.at, where: `#${m.channel}${isReply(m) ? " (thread reply)" : ""}`, url: m.permalink, thread: threadKey(m.channel_id, m.thread_ts ?? m.ts), key: threadKey(m.channel_id, m.ts), text: plainSlack(m.text, names), prs: facts(m.text), context, reactions });
   }
+  const notionByDiscussion = new Map<string, { at: Timestamp; by_you: boolean; text: string }[]>();
+  for (const c of notion?.comments ?? []) {
+    if (!c.discussion) continue;
+    notionByDiscussion.set(c.discussion, [...(notionByDiscussion.get(c.discussion) ?? []), { at: c.at, by_you: true, text: c.text }]);
+  }
   for (const c of notion?.comments ?? []) {
     const id = `${c.discussion || c.page_url}@${c.at}`;
+    const context: ContextLine[] = [{ key: `page:${c.page_url}`, name: "page", text: c.page_title, role: "page" }];
+    const thread = c.discussion ? (notion?.discussions[c.discussion] ?? notionByDiscussion.get(c.discussion)) : undefined;
+    if (thread?.length) {
+      const sorted = [...thread].sort((a, b) => a.at.localeCompare(b.at));
+      const [root, ...rest] = sorted;
+      const who = (byYou: boolean) => (byYou ? person : "a colleague");
+      if (root && root.at < c.at) context.push({ key: `${c.discussion}@${root.at}`, name: who(root.by_you), text: clip(root.text), role: "thread start" });
+      for (const r of rest.filter((r) => r.at < c.at).slice(-before)) {
+        context.push({ key: `${c.discussion}@${r.at}`, name: who(r.by_you), text: clip(r.text), role: "earlier reply" });
+      }
+    }
     items.push({
-      id, source: "notion", at: c.at, where: `Notion comment on "${c.page_title}"`, url: c.page_url, thread: c.discussion || id, key: id, text: c.text, prs: [],
-      context: [{ key: `page:${c.page_url}`, name: "page", text: c.page_title, role: "page" }], reactions: {},
+      id, source: "notion", at: c.at, where: `Notion comment on "${c.page_title}"`, url: c.page_url, thread: c.discussion || id, key: id, text: c.text, prs: facts(c.text),
+      context, reactions: {},
     });
   }
   items.sort((a, b) => a.at.localeCompare(b.at));

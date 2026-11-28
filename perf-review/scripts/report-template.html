@@ -144,7 +144,7 @@ const link = (url, text) => `<a href="${esc(safeUrl(url))}" target="_blank" rel=
 if (m.scores && m.scores.scored) {
   const clipText = (t) => t.length > 280 ? `${t.slice(0, 280)}…` : t;
   const cards = Object.entries(m.scores.top).map(([k, items]) => `<div class="card"><strong>${esc(k)}</strong> <span class="warn">${m.scores.strong[k]} standouts</span>${m.scores.about?.[k] ? `<div class="warn">${esc(m.scores.about[k])}</div>` : ''}${items.map(s => `<div class="hl"><span class="tag">${s.score.toFixed(1)}</span>${link(s.url, `${s.where}, ${String(s.at).slice(0, 10)}`)}<div class="warn">${esc(clipText(s.text))}</div></div>`).join('')}</div>`).join('');
-  app.append($(`<h2>Scored messages</h2><p class="sub">Jev scored ${m.scores.scored.toLocaleString()} Slack messages and Notion comments, each with its thread. A standout is in the top 5% for its criterion and scores at least 1 of 3.</p><div class="grid wide">${cards}</div>`));
+  app.append($(`<h2>Scored messages</h2><p class="sub">Jev scored ${m.scores.scored.toLocaleString()} Slack messages and Notion comments, each with its thread. A standout is in the top 5% for its criterion and meets its minimum score.</p><div class="grid wide">${cards}</div>`));
 }
 
 // Highlights

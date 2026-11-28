@@ -1,6 +1,6 @@
 // Split current-period Slack messages and Notion comments into text batches for highlight sub-agents.
 //
-//   node prepare-batches.ts DIR [--size 150] [--context 3] [--top 5] [--min-score 1] [--min-chars 40] [--same-repo old=new ...]
+//   node prepare-batches.ts DIR [--size 75] [--context 3] [--top 5] [--min-score 1] [--min-chars 40] [--same-repo old=new ...]
 //
 // With DIR/scores.jsonl (score-jev.ts), keeps only items in the top --top percent of some criterion that also
 // score at least --min-score on it, strongest first, with their scores. Without it, keeps every item of at least --min-chars.
@@ -11,7 +11,7 @@ import { parseArgs } from "node:util";
 import { fatal, isMain, log, parseSameRepo } from "./common.ts";
 import { criteriaFloors, loadItems, readCriteria, readScores, renderItem, STANDOUT_FLOOR, STANDOUT_PERCENT, standouts, type Item } from "./items.ts";
 
-const USAGE = "usage: prepare-batches.ts DIR [--size 150] [--context 3] [--top 5] [--min-score 1] [--min-chars 40] [--same-repo old=new ...]";
+const USAGE = "usage: prepare-batches.ts DIR [--size 75] [--context 3] [--top 5] [--min-score 1] [--min-chars 40] [--same-repo old=new ...]";
 
 export type Picked = { item: Item; scores: Record<string, number> | null; standsOut: string[] };
 
@@ -58,7 +58,7 @@ export function batchTexts(picked: readonly Picked[], person: string, size: numb
 
 function main() {
   const { values, positionals } = parseArgs({
-    options: { size: { type: "string", default: "150" }, context: { type: "string", default: "3" }, top: { type: "string", default: String(STANDOUT_PERCENT) }, "min-score": { type: "string", default: String(STANDOUT_FLOOR) }, "min-chars": { type: "string", default: "40" }, "same-repo": { type: "string", multiple: true, default: [] } },
+    options: { size: { type: "string", default: "75" }, context: { type: "string", default: "3" }, top: { type: "string", default: String(STANDOUT_PERCENT) }, "min-score": { type: "string", default: String(STANDOUT_FLOOR) }, "min-chars": { type: "string", default: "40" }, "same-repo": { type: "string", multiple: true, default: [] } },
     allowPositionals: true,
   });
   const [dir] = positionals;

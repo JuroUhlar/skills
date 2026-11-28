@@ -474,6 +474,40 @@ describe("files and report", () => {
     ]);
     assert.deepEqual(prFacts(dir(), "Me")("github.com/acme/app/pull/1"), []);
   });
+  it("gives a Notion comment earlier messages in the same discussion and linked PR facts", () => {
+    const base = dir();
+    write(join(base, "current", "github.json"), gh([merged({ number: 1, title: "Add export" })]));
+    write(join(base, "current", "notion.json"), {
+      source: "notion", user: "Me", period: YEAR, method: null,
+      comments: [
+        { page_title: "Spec", page_url: "https://notion.so/p", discussion: "d1", at: "2026-02-01T12:00:00Z", text: "See github.com/acme/app/pull/1" },
+        { page_title: "Spec", page_url: "https://notion.so/p", discussion: "d2", at: "2026-02-02T10:00:00Z", text: "first note" },
+        { page_title: "Spec", page_url: "https://notion.so/p", discussion: "d2", at: "2026-02-02T11:00:00Z", text: "follow up" },
+      ],
+      discussions: {
+        d1: [
+          { at: "2026-02-01T10:00:00Z", by_you: false, text: "How should this work?" },
+          { at: "2026-02-01T11:00:00Z", by_you: false, text: "Maybe via export?" },
+          { at: "2026-02-01T12:00:00Z", by_you: true, text: "See github.com/acme/app/pull/1" },
+        ],
+      },
+    });
+    const { items } = loadItems(base, 2);
+    const first = items.find((i) => i.thread === "d1");
+    const last = items.find((i) => i.text === "follow up");
+    assert.ok(first && last);
+    assert.deepEqual(first.context.map((c) => `${c.role}:${c.name}:${c.text}`), [
+      "page:page:Spec",
+      "thread start:a colleague:How should this work?",
+      "earlier reply:a colleague:Maybe via export?",
+    ]);
+    assert.equal(first.prs.length, 1);
+    assert.match(first.prs[0] ?? "", /acme\/app#1 "Add export"/);
+    assert.deepEqual(last.context.map((c) => `${c.role}:${c.name}:${c.text}`), [
+      "page:page:Spec",
+      "thread start:Me:first note",
+    ]);
+  });
   it("calls the person by their thread display name, not their Slack handle", () => {
     const base = dir();
     write(join(base, "current", "slack.json"), slack([message("2.0", "2026-02-01T10:00:00Z", "C1", "1.0", "mine")]));

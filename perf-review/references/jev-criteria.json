@@ -1,23 +1,24 @@
 {
   "insight": {
     "summary": "Diagnosed a cause, risk, or flaw others hadn't seen.",
-    "instructions": "Rate only the final message, written by the reviewed person, in the light of the earlier messages. How much insight does it show: a root cause, a risk, a flaw, or a non-obvious idea?",
+    "instructions": "Rate only the final message, written by the reviewed person, in the light of the earlier messages. How much insight does it show: a root cause, a risk, a flaw, or a non-obvious idea? Judge the reviewed person's own reasoning, investigation, or synthesis; text merely quoted from someone else or pasted raw from a bot or tool without their own verification or takeaway does not count as their insight.",
     "criteria": [
       "Routine: status, logistics, thanks, a link, or a plain question.",
       "A useful but expected observation or answer anyone on the team would give.",
       "Finds a cause, risk, or idea the others in the conversation had not seen.",
       "A finding that changes the plan or prevents serious harm, with the reasoning shown."
-    ]
+    ],
+    "floor": 2
   },
   "initiative": {
     "summary": "Took on a real problem nobody assigned, including acting on a suggestion.",
     "parts": {
       "origin": {
-        "instructions": "Rate only the final message, written by the reviewed person, in the light of the earlier messages and any linked PRs listed after it. Where did the work come from? Judge only the source, not its size. A ticket someone else reported, a ticket under an epic, or a direct request means assigned; a ticket they reported themselves, especially one created after the PR, suggests they started it; a PR without a ticket says nothing either way. Acting on a colleague's passing suggestion counts as their own initiative.",
+        "instructions": "Rate only the final message, written by the reviewed person, in the light of the earlier messages and any linked PRs listed after it. Where did the work come from? Judge only the source, not its size. A ticket someone else reported, a ticket under an epic, or a direct request means assigned; a ticket they reported themselves, especially one created after the PR, suggests they started it; a PR without a ticket says nothing either way. Unassigned work does not require a PR or ticket: proactively auditing repos, investigating a risk or failure nobody asked about, building a prototype, or catching and raising an unnoticed cross-team gap counts as self-started. Acting on a colleague's passing suggestion also counts as their own initiative.",
         "criteria": [
-          "Assigned or asked for: planned or ticketed work, a direct request, release and deployment steps, review or approval requests; or no work at all, only discussion.",
+          "Assigned or asked for: planned or ticketed work, a direct request, release and deployment steps, review or approval requests; or routine discussion with no concrete work, audit, repro, or investigation.",
           "Unclear where it came from, or offers to do something without doing it yet.",
-          "Not assigned: acts on a suggestion or a problem they noticed, or volunteers for unowned work and does it.",
+          "Not assigned: acts on a suggestion or a problem they noticed, volunteers for unowned work, or runs an unrequested audit, repro, or investigation.",
           "Entirely their own idea, carried out without anyone asking."
         ]
       },
@@ -26,7 +27,7 @@
         "criteria": [
           "No work, or a trivial change: a typo, a link, a one-line config or CI fix.",
           "A small fix or improvement that helps one person or one task.",
-          "A real problem that slowed or blocked others: a recurring failure, a bug others hit, a gap in tooling, docs, or process.",
+          "A real problem that slowed, blocked, or risked affecting others: a recurring failure, a bug others hit, a security or cross-repo check, or a gap in tooling, docs, or process.",
           "A problem with wide effect: across teams, for customers, or for many future tasks."
         ]
       }
@@ -35,32 +36,46 @@
   },
   "helping": {
     "summary": "Unblocked or taught a colleague.",
-    "instructions": "Rate only the final message, written by the reviewed person. How much does it unblock or teach someone else? Colleagues' reactions, if listed, show how it landed: thanks, +1, or celebration emoji are evidence it helped.",
+    "instructions": "Rate only the final message, written by the reviewed person, in the light of the earlier messages. How much does it directly unblock someone who is stuck, answer their question, or teach a reusable technique? Do not treat release announcements, status broadcasts, incident postmortems, or general design opinions as helping, even if they get many celebration or approval reactions. Judge the reviewed person's own explanation, not text merely quoted from someone else or pasted raw from a bot without synthesis.",
     "criteria": [
-      "Doesn't help anyone else.",
+      "Doesn't directly unblock or teach anyone else, including release announcements, status updates, and general discussion.",
       "A short pointer, link, or yes/no answer to someone's question.",
-      "A clear explanation or fix that unblocks someone.",
-      "Teaches something reusable, or solves a hard problem for the entire team."
-    ]
+      "A clear explanation, workaround, or fix that directly unblocks a colleague or answers a non-trivial question.",
+      "Teaches a reusable technique, workflow, or mental model to others, or unblocks a hard problem someone else or another team was stuck on."
+    ],
+    "floor": 2
   },
   "design": {
-    "summary": "Shaped a technical solution: proposed or weighed an architecture, interface, or approach, and why it is better.",
-    "instructions": "Rate only the final message, written by the reviewed person. How well does it shape a technical solution: architecture, data model, interfaces, or approach? Proposing a better design counts as much as comparing options: naming what is wrong with the current design and the principle that fixes it is a tradeoff argument. Finding a bug's cause, reporting a result, or describing how things work today is not design unless the message proposes how the system should change. Judge the quality of the technical thinking, not the message's length or who makes the call.",
+    "summary": "Shaped a technical or process solution: proposed or weighed an architecture, interface, workflow, or approach, and why it is better.",
+    "instructions": "Rate only the final message, written by the reviewed person. How well does it shape a technical or process solution: architecture, data model, interfaces, workflow, or approach? Proposing a better design counts as much as comparing options: naming what is wrong with the current design or process and the principle that fixes it is a tradeoff argument. Finding a bug's cause, reporting a result, or describing how things work today is not design unless the message proposes how the system or process should change. Judge the reviewed person's own reasoning, not the message's length, who makes the call, or text merely quoted from others or pasted raw without synthesis.",
     "criteria": [
-      "No technical design content.",
+      "No technical or process design content.",
       "Picks or describes an approach without saying why it is better.",
-      "Names a concrete weakness in a design and proposes an alternative, or compares approaches with a concrete tradeoff such as consistency, migration cost, coupling, or maintenance.",
-      "Proposes or settles an architecture that changes how a system works, with the principles behind it (such as idempotency, a single source of truth, or fewer states) and its long-term consequences."
-    ]
+      "Names a concrete weakness in a design or process and proposes an alternative, or compares approaches with a concrete tradeoff such as consistency, migration cost, coupling, or maintenance.",
+      "Proposes or settles an architecture, interface, or workflow that changes how a system or team works, with the principles behind it (such as idempotency, a single source of truth, or fewer states) and its long-term consequences."
+    ],
+    "floor": 2
   },
   "captain": {
-    "summary": "Owned a call instead of asking permission or escalating, or left a colleague the call on their own work.",
-    "instructions": "Rate only the final message, written by the reviewed person. Do they lead with intent: decide and act on what is theirs to decide, rather than ask permission or escalate by default? Or do they leave a colleague's own implementation choices to that colleague instead of deciding for them? A call is a choice between options; sharing a PR, approving one, or reporting status is not a call.",
+    "summary": "Owned a call and acted on it instead of asking permission or escalating.",
+    "instructions": "Rate only the final message, written by the reviewed person, in the light of the earlier messages. Do they lead with intent: make a decision that is theirs to make and commit to action, rather than ask permission, escalate by default, or merely state a personal opinion? A call is committing to a choice between options and moving it forward. Sharing a PR, approving one, reporting status, delegating a task to an AI agent, or offering non-binding advice (\"I would...\", \"my POV...\") without owning the decision or next step is not a call.",
     "criteria": [
-      "No ownership signal, such as sharing a link, approving, or reporting status; or asks permission or escalates a choice that was theirs to make.",
-      "Makes a small call within their own work and says so, or lets a colleague make a small call on theirs.",
-      "Decides and acts on their own authority, informing others instead of asking; or tells a colleague a choice in their own work is theirs to make.",
-      "Owns an ambiguous or cross-team call and drives it to a result; or coaches a colleague to own a decision, giving context rather than the answer."
-    ]
+      "No ownership signal: shares a link, approves, reports status, gives a non-binding opinion, delegates to an AI tool, or asks permission or escalates a choice that was theirs to make.",
+      "Makes a small call within their own work and acts on it, informing others.",
+      "Decides and acts on their own authority on a meaningful choice, stating the decision and next steps instead of asking for approval.",
+      "Owns an ambiguous, high-stakes, or cross-team call, resolves blockers or tradeoffs, and drives it to a concrete result."
+    ],
+    "floor": 1.5
+  },
+  "empowering": {
+    "summary": "Explicitly left a colleague the call on their own work, or clarified that they own the decision.",
+    "instructions": "Rate only the final message, written by the reviewed person, in the light of the earlier messages. Does the reviewed person explicitly put or keep decision authority in a colleague's hands: telling them a choice in their work is theirs to make, declining to micromanage or require sign-off, clarifying who owns a decision, or guiding a colleague to make their own call instead of deciding for them? Giving technical advice, laying out options in a design discussion, reporting findings, delegating to an AI agent or bot, or sharing a POV is NOT empowering unless the message explicitly transfers or affirms a colleague's authority to decide. Routine politeness (\"feel free to merge\", \"feel free to tweak\") or a bare \"up to you\" without substantive context is level 1 at most.",
+    "criteria": [
+      "Does not transfer or affirm a colleague's decision authority, including giving advice, sharing options or a POV, reporting work, delegating to an AI agent, or making the call themselves.",
+      "Routine politeness, a trivial hand-off (\"feel free to tweak\", \"feel free to merge\"), or a bare \"up to you\" without substantive context.",
+      "Explicitly puts or keeps a meaningful choice in a colleague's hands with helpful context, removes themselves as a gatekeeper, or clarifies that an owner decides.",
+      "Coaches a colleague or team to own a hard or ambiguous decision, explicitly putting the call in their hands and giving only the constraints, tradeoffs, or principles they need to decide."
+    ],
+    "floor": 1.75
   }
 }
