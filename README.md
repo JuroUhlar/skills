@@ -28,7 +28,7 @@ Any agent harness, with [`skills`](https://github.com/vercel-labs/skills):
 npx skills add JuroUhlar/skills
 ```
 
-Local checkout (Claude Code, Codex, GitHub Copilot CLI): clone this repo anywhere and run [`setup/install.sh`](setup/install.sh). It symlinks each folder under `skills/` into `~/.agents/skills/` (leaving local-only skills untouched) and installs the hooks, global rules, and subagents; see [`Claude Code installation.md`](Claude Code installation.md).
+Local checkout (Claude Code, Codex, GitHub Copilot CLI, opencode): clone this repo anywhere and run [`setup/install.sh`](setup/install.sh). It symlinks each folder under `skills/` into `~/.agents/skills/` (leaving local-only skills untouched) and installs the hooks, global rules, and subagents; see [`Claude Code installation.md`](Claude Code installation.md).
 
 ## Skills
 
@@ -124,7 +124,7 @@ Everybody goes from spec to code. But going from code to spec is also powerful:
 
 ## Subagents
 
-[`agents/`](agents/README.md) defines subagent roles with a model tier each: `thinker` (strong), `fixer` (mid), `clerk` (cheap), and a read-only `Explore` (cheap). `setup/install.sh` writes them for Claude Code, Codex, and GitHub Copilot CLI.
+[`agents/`](agents/README.md) defines subagent roles with a model tier each: `thinker` (strong), `fixer` (mid), `clerk` (cheap), and a read-only `Explore` (cheap). `setup/install.sh` writes them for Claude Code, Codex, GitHub Copilot CLI, and opencode (which keeps its built-in `explore`).
 
 ## Evals
 

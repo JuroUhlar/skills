@@ -1,6 +1,6 @@
 # Subagents
 
-Role definitions for subagents, shared by Claude Code and Codex. [`setup/install.sh`](../setup/install.sh) turns each file into the format each tool reads and picks the model from `tier`.
+Role definitions for subagents, shared by Claude Code, Codex, GitHub Copilot CLI, and opencode. [`setup/install.sh`](../setup/install.sh) turns each file into the format each tool reads and picks the model from `tier`.
 
 | Role | Tier | Job |
 |---|---|---|
@@ -11,4 +11,4 @@ Role definitions for subagents, shared by Claude Code and Codex. [`setup/install
 
 Frontmatter keys: `name`, `description`, `tier` (`strong`, `mid`, `cheap`), optional `readonly: true` (Claude gets a read-only tool list) and `codex_name` (name to use in Codex). The body is the agent's instructions.
 
-Edit the files here, then rerun `setup/install.sh`. Don't edit the generated copies in `~/.claude/agents` or `~/.codex/agents`.
+Edit the files here, then rerun `setup/install.sh`. Don't edit the generated copies in `~/.claude/agents`, `~/.codex/agents`, `~/.copilot/agents`, or `~/.config/opencode/agents`.

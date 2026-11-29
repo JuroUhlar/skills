@@ -2,7 +2,8 @@
 # Wires this repo into Claude Code for installs that copy or symlink skill folders instead of
 # installing the plugin: registers the skills' hooks, imports the global instructions,
 # writes the subagent roles in agents/, and disables claude.ai-synced copies of these skills.
-# Also wires the rules, hooks, and roles into GitHub Copilot CLI when ~/.copilot exists.
+# Also wires the rules, hooks, and roles into GitHub Copilot CLI when ~/.copilot exists,
+# and the rules and roles into opencode when ~/.config/opencode exists.
 # Idempotent; rerun after pulling.
 set -euo pipefail
 
@@ -184,6 +185,35 @@ if [ -d "$copilot_dir" ]; then
       echo
       body "$src"
     } > "$copilot_dir/agents/$name.agent.md"
+  done
+fi
+
+# opencode reads skills from ~/.agents/skills itself. Give it the global rules (symlinked) and the
+# subagent roles. It has no Claude-format hooks, and Explore is skipped for its built-in explore.
+# Roles omit model, so they run on the session's model.
+opencode_dir=${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}
+if [ -d "$opencode_dir" ]; then
+  mkdir -p "$opencode_dir/agents"
+  rules=$opencode_dir/AGENTS.md
+  if { [ ! -e "$rules" ] && [ ! -L "$rules" ]; } || [ "$(readlink "$rules")" = "$repo/setup/CLAUDE.md" ]; then
+    ln -sfn "$repo/setup/CLAUDE.md" "$rules"
+  else
+    echo "warning: skipping $rules (exists and is not a symlink to setup/CLAUDE.md)" >&2
+  fi
+  { grep -lF "$marker" "$opencode_dir"/agents/*.md 2>/dev/null || true; } | while read -r f; do rm "$f"; done
+  for src in "$repo"/agents/*.md; do
+    name=$(field name "$src")
+    [ -n "$name" ] && [ "$name" != Explore ] || continue
+    {
+      echo "---"
+      echo "description: $(jq -Rn --arg v "$(field description "$src")" '$v')"
+      echo "mode: subagent"
+      [ "$(field readonly "$src")" = true ] && printf 'permission:\n  edit: deny\n'
+      echo "---"
+      echo "<!-- $marker$(basename "$src"). Edit that file, not this one. -->"
+      echo
+      body "$src"
+    } > "$opencode_dir/agents/$name.md"
   done
 fi
 
