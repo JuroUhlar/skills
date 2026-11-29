@@ -26,6 +26,7 @@
         "./diagnose-bug",
         "./edit-notion-page",
         "./exp-formal-verification",
+        "./exp-fuzz",
         "./exp-reverse-spec",
         "./explain-diff",
         "./grill-me",
@@ -218,6 +219,15 @@
       "name": "exp-formal-verification",
       "description": "Use when the user invokes exp-formal-verification.",
       "source": "./exp-formal-verification",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "exp-fuzz",
+      "description": "Use when the user invokes exp-fuzz to hunt bugs with property-based, differential, or stateful fuzz testing.",
+      "source": "./exp-fuzz",
       "strict": false,
       "skills": [
         "./"
