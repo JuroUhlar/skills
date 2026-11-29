@@ -12,15 +12,15 @@ metadata:
 
 Generate a project verification skill: a repo-local skill that runs the real app the way a user does and captures proof. [`verify-with-proof`](../verify-with-proof/SKILL.md) uses it. Write for an agent that reads it cold, mid-task, and has never seen the app.
 
-Repo already has one → [Maintain](#maintain) it instead.
+If the repo already has a verification skill, [maintain it](#maintain) instead.
 
 ## Start small
 
-Write one short page first. Add detail only when a run shows it's needed.
+Write one short page first, and add detail only when a run shows it is needed.
 
-- Plain instructions in one `SKILL.md`, under ~80 lines.
-- Add a script only after a manual step failed or got repeated across test runs. Say why in the commit.
-- The repo's tests already describe user journeys → point to them. Record only what they don't show: env vars a flow needs, flows that can't run locally. Write per-feature files only when no such tests exist.
+- Keep the first version to plain instructions in one `SKILL.md` under roughly 80 lines.
+- Add a helper script only after a manual step fails or gets repeated across test runs, and explain why in the commit message.
+- When the repo's tests already describe user journeys, point to them and record only what they do not show (such as required env vars or flows that cannot run locally). Write per-feature files only when no such tests exist.
 
 ```
 BAD:  launch/doctor/stop scripts and a features/ file per feature in the first draft
@@ -29,41 +29,52 @@ GOOD: one page: what the app is, when to use the skill, where to run it, proof, 
 
 ## Interview the repo, not the user
 
-Ask only what you can't observe.
+Ask the user only for what you cannot observe from the repo.
 
-- **Surface:** what users touch (web, CLI/TUI, desktop, API, mobile, library). Pick the primary one, note the rest.
-- **Run:** every place the app runs, from docs, CI and deploy config: dev server, production build, preview or staging deploy. Ports, env vars, seed data, auth.
-- **Drive:** existing harnesses first (Playwright specs, PTY helpers, curl-able endpoints). Then generic: browser for web, tmux/PTY for CLI, HTTP for services.
-- **Observe:** screenshots, terminal transcripts, response bodies, exit codes, stored state.
-- **Isolate:** can two instances run side by side (ports, data dirs, allowed origins)? If not, the skill says so.
-- **Siblings:** look for verification skills in the org's other repos (`gh search code --owner <org> "name: verify-"`). Match their structure and terms.
+- **User interface:** identify what users touch (such as a web app, CLI, or API). Pick the primary one and note any others.
+- **Run environments:** check docs, CI, and deploy configs for every place the app runs (dev server, local production build, PR preview deploy, or staging deploy), plus required ports, env vars, and auth.
+- **Driving tools:** prefer existing test runners and helpers first (such as Playwright specs, terminal helpers, or HTTP endpoints). Fall back to generic tools such as a browser for web apps, tmux or a PTY for CLIs, and HTTP requests for services.
+- **Observable proof:** note how to capture results, such as:
+  - screenshots
+  - terminal transcripts
+  - response bodies and exit codes
+  - stored state (database rows or files)
+- **Isolation:** check whether two instances can run side by side (ports, data directories, and allowed origins). If they cannot, say so in the skill.
+- **Sibling repos:** look for verification skills in the org's other repos (`gh search code --owner <org> "name: verify-"`) and match their structure and terms.
 
-Checkout doesn't build or start → fix it or report precisely before generating.
+If the checkout fails to build or start, fix it or report the exact error before generating the skill.
 
 ## Generate the skill
 
-Write `verify-<app>/SKILL.md` in the repo's project skill directory (match what exists, e.g. `.claude/skills/`, `.agents/skills/`). The `description` names the app and surface, says when to use it, and says when to write a normal test instead. Follow [`write-well`](../write-well/SKILL.md). Every line comes from what the interview found or a run confirmed.
+Write `verify-<app>/SKILL.md` in the repo's project skill directory (matching what exists, such as `.claude/skills/` or `.agents/skills/`). Make the `description` name the app and what users interact with, state when to use the skill, and say when to write a normal test instead. Follow [`write-well`](../write-well/SKILL.md), and include only facts confirmed by reading the repo or running it.
 
 ### When to use it
 
-- A check that should stay true → an assertion in the repo's test suite. That's the permanent proof.
-- The skill is for the rest: prototyping before you know what to assert, before/after comparisons (`main` vs branch), screenshots for a human, deployed environments.
+- Put any check that should stay true into the repo's test suite. That is the permanent proof.
+- Use the verification skill for everything else:
+  - prototyping before you know what to assert
+  - before-and-after comparisons (`main` versus your branch)
+  - screenshots for a human reviewer
+  - checks against deployed environments
 
 ### Where to run it
 
-- Run modes ordered cheapest first. Each gets what it's for, a start command, and a test command.
-- Shared or outward-facing targets (staging deploy, shared database) → ask the user first.
-- A before/after recipe: the same check against `main` and the branch, each with its own evidence.
+- Give each run mode its purpose, a start or discovery command, and a test command.
+- Match the mode to the loop:
+  - **Iterating on an unfinished change:** run locally (dev server or local build) for a fast feedback loop instead of waiting minutes per push for a preview deploy.
+  - **Confirming a finished change on a PR:** use the PR preview deployment when the repo has one. It skips local setup and checks the real deployed build. Document how to find the preview URL from the PR or CI, and whether the preview points at a shared staging backend.
+- Ask the user before running against shared or outward-facing targets (such as a staging deploy or shared database).
+- Include a before-and-after recipe that runs the same check against `main` and the branch, each with its own evidence.
 
 ### Proof
 
-- Visual app → screenshots of each visible result by default. Give a recipe that reliably captures the result, e.g. an element screenshot with sticky overlays hidden.
-- Keep evidence in a gitignored folder inside the workspace, so links to it open from the chat.
-- Report screenshots in the form the user's client renders: links where inline images don't render.
-- Show how to read back side effects (rows, files, messages sent).
-- Report each check with what was done, what was observed, and PASS or FAIL. A FAIL stays a FAIL.
-- When done, suggest which checks should become permanent tests. Don't add them unasked.
-- Copy in the rules from [Prove it against the real thing](../verify-with-proof/SKILL.md#prove-it-against-the-real-thing) that apply. Teammates may not have that skill.
+- For a visual app, capture screenshots of each visible result by default. Give a reliable recipe, such as an element screenshot with sticky overlays hidden.
+- Store evidence in a gitignored folder inside the workspace so links open from the chat.
+- Format screenshot references the way the user's client renders them (use links when inline images do not render).
+- Show how to read back side effects (database rows, files, or sent messages).
+- Report each check with what was done, what was observed, and `PASS` or `FAIL`. Never turn a `FAIL` into a pass.
+- When done, suggest which checks should become permanent tests, without adding them unasked.
+- Copy in the applicable rules from [Prove it against the real thing](../verify-with-proof/SKILL.md#prove-it-against-the-real-thing), since teammates may not have that skill.
 
 ### Rules
 
@@ -91,32 +102,42 @@ GOOD: "The default key's workspace allows localhost:3000 only. On 3001, identifi
 
 ## Fix gotchas at the source
 
-- For each gotcha, ask whether repo config or a small code change removes it. Propose that before documenting a workaround.
-- Common cases: a dev tool rewrites tracked files, the test runner silently starts a stale build, a report server blocks the shell, a test waits for text already on screen, a missing optional service logs errors on every run.
-- Commit those fixes separately from the skill, and delete the gotcha.
-- Keep a gotcha only when the fix is outside the repo (dashboard, other team) or the trap is inherent.
+- For each gotcha, ask whether a repo config or small code change removes the trap. Propose that fix before documenting a workaround.
+- Common traps to fix at the source include:
+  - a dev tool rewriting tracked files
+  - a test runner silently starting a stale build
+  - a report server blocking the shell
+  - a test waiting for text that is already on screen
+  - a missing optional service logging errors on every run
+- Commit those fixes separately from the skill and delete the gotcha.
+- Keep a gotcha only when the fix lives outside the repo (such as a dashboard setting or another team) or the trap is inherent.
 
 ## Check the evidence yourself
 
-- Open every screenshot before calling it proof. A recipe that runs can still capture the wrong thing, e.g. a sticky header covering the result.
-- Unsure how the user's client shows images? Show one inline and as a link, and ask which works.
+- Open every screenshot before calling it proof. A recipe that succeeds can still capture the wrong thing, such as a sticky header covering the result.
+- If you are unsure how the user's client renders images, show one inline and as a link and ask which works.
 
 ## Test with cold subagents
 
-Offer this after the first draft. Repeat until a round reports nothing wrong and no guessing.
+Offer this step after the first draft, and repeat until a round reports nothing wrong and no guessing.
 
-1. **Task.** A fresh subagent gets only the skill path and a realistic task on a feature not covered yet. Constraints: no deploy, push, or commit, leave the user's data alone, clean up, keep evidence in a given folder.
-2. **Report.** Ask for: verdict with evidence, exact commands, every point where the skill was unclear, wrong or made it guess, which gotchas saved time, cleanup state.
-3. **Check.** Verify its claims yourself: open its screenshots, check ports, worktrees, `git status`.
-4. **Triage.** Sort its feedback into "add" and "skip, with reason". The user picks.
-5. **Commit.** Each round's fixes go in a new commit that names the round, so history shows why each gotcha exists.
+1. **Task:** give a fresh subagent only the skill path and a realistic task on an untested feature. Require no deploy, push, or commit, no edits to user data, full cleanup, and evidence saved in a specific folder.
+2. **Report:** ask the subagent to return:
+   - a verdict with evidence
+   - the exact commands it ran
+   - every point where the skill was unclear, wrong, or made it guess
+   - which gotchas saved time
+   - cleanup state
+3. **Check:** verify its claims yourself by opening its screenshots and checking ports, worktrees, and `git status`.
+4. **Triage:** sort its feedback into "add" and "skip, with reason", and let the user pick.
+5. **Commit:** put each round's fixes in a new commit that names the round so history shows why each gotcha exists.
 
-Proved it in a stand-in (local stack instead of staging) → list the steps the real target didn't get. They stay unverified.
+When you verify against a stand-in (such as a local stack instead of staging), list the steps the real target did not get. Those stay unverified.
 
 ## Maintain
 
-1. **Scope.** Edit only the verification skill. The skill describes behavior the app no longer has → doc drift (fix the skill) or regression (report it, don't paper over it).
-2. **Source check.** Commands, paths, env var names, and test pointers still exist. Sweep changes since the skill was last touched for new run modes or traps.
-3. **Gotchas.** Each one still reproduces. Ones the repo can now fix → [fix at the source](#fix-gotchas-at-the-source).
-4. **Live pass.** Run one [cold subagent round](#test-with-cold-subagents) on a recently changed feature.
-5. **Outcome.** Say one: `clean` (nothing to change), `changed` (one commit or PR of proven corrections), `blocked` (what blocked it).
+1. **Scope:** edit only the verification skill. If the skill describes behavior the app no longer has, decide whether it is doc drift (fix the skill) or a regression (report it instead of papering over it).
+2. **Source check:** verify that every referenced command, path, env var, and test still exists. Sweep changes since the skill was last touched for new run modes or traps.
+3. **Gotchas:** confirm each gotcha still reproduces, and [fix at the source](#fix-gotchas-at-the-source) any that the repo can now prevent.
+4. **Live pass:** run one [cold subagent round](#test-with-cold-subagents) on a recently changed feature.
+5. **Outcome:** report one status: `clean` (nothing to change), `changed` (one commit or PR of proven corrections), or `blocked` (what blocked it).

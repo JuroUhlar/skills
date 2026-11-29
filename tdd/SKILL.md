@@ -12,7 +12,7 @@ metadata:
 
 Red → green loop. This skill makes the loop produce tests worth keeping. Consult every section before and during the loop, not after.
 
-Read the project's domain glossary (`GLOSSARY.md` if present) so test names match its language, and respect design constraints and product decisions in `CONTRIBUTING.md`.
+Read the project's domain glossary (`GLOSSARY.md` if present) so test names match its language, and respect recorded constraints in `ADRS.md` (or `docs/adr/` or `CONTRIBUTING.md` if present).
 
 ## Interfaces: where tests go
 

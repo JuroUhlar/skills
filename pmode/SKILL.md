@@ -81,12 +81,11 @@ Think through and write or review a technical design doc, RFC, or PRD. Ordinary 
 
 ### Gardening
 
-Improve the codebase itself rather than one user-facing behavior. Use the matching skill:
+Improve the codebase itself rather than one user-facing behavior. Push fixes as high up the trust stack as they fit so human review stays a sensor rather than a recurring gate:
 
-- [`improve-codebase-architecture`](../improve-codebase-architecture/SKILL.md)
-- [`improve-codebase-docs`](../improve-codebase-docs/SKILL.md)
-- [`improve-codebase-guardrails`](../improve-codebase-guardrails/SKILL.md)
-- [`create-verification-skill`](../create-verification-skill/SKILL.md)
+1. **Architecture and types:** simplify module boundaries and make invalid states unrepresentable with [`improve-codebase-architecture`](../improve-codebase-architecture/SKILL.md).
+2. **Static analysis, CI, and tests:** catch mistakes automatically with linters, strict flags, diff checks, and tests via [`improve-codebase-guardrails`](../improve-codebase-guardrails/SKILL.md), or add end-to-end verification with [`create-verification-skill`](../create-verification-skill/SKILL.md).
+3. **Prose and docs:** keep repo docs and agent instructions accurate and minimal with [`improve-codebase-docs`](../improve-codebase-docs/SKILL.md), moving any enforceable rule up to layers 1 or 2.
 
 ## Throughout
 

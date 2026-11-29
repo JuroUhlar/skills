@@ -66,10 +66,12 @@ Or copy a skill folder into `~/.claude/skills/`. Then run [`setup/install.sh`](s
 
 ### Architecting, gardening
 
+Ordered from highest-leverage structural checks down to prose:
+
 * [`improve-codebase-architecture`](improve-codebase-architecture/SKILL.md)
-* [`improve-codebase-docs`](improve-codebase-docs/SKILL.md)
 * [`improve-codebase-guardrails`](improve-codebase-guardrails/SKILL.md)
 * [`create-verification-skill`](create-verification-skill/SKILL.md)
+* [`improve-codebase-docs`](improve-codebase-docs/SKILL.md)
 
 ### Agent rules and nudges
 

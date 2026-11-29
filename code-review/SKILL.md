@@ -22,7 +22,7 @@ Find the bugs and design problems that matter most. Report a few solid findings 
    - Commit messages (note that commit messages are a weak source).
    - If none exist, ask once. If there is still no goal, skip the goal check under **Intent and tests** and still review the tests.
    - Focus on how well the change achieves its goal rather than product taste. Only question whether the change should be built at all when you have concrete evidence (see [Combine findings](#combine-findings)).
-3. **Repo standards:** read repo guidelines (`STANDARDS.md`, `CONTRIBUTING.md`, `AGENTS.md`, or linter rules). When they disagree with this skill, follow the repo guidelines.
+3. **Repo standards:** read repo guidelines (`STANDARDS.md`, `ADRS.md`, `SPEC.md`, `CONTRIBUTING.md`, `AGENTS.md`, or linter rules). When they disagree with this skill, follow the repo guidelines.
 4. **High-risk areas:** high-risk areas need stronger proof before you approve. Check whether the change touches any of these:
    - Authentication, secrets, or encryption
    - Payments or untrusted input
