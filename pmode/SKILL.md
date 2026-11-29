@@ -49,10 +49,11 @@ New or changed behavior with unclear requirements, a new interface, or more than
 1. Run [`grill-me`](../grill-me/SKILL.md) until the user confirms a shared understanding. *(Decision gate)*
 2. Write the spec with [`to-spec`](../to-spec/SKILL.md). *(Decision gate)*
 3. Split the spec with [`to-tickets`](../to-tickets/SKILL.md) only if it does not fit one session. *(Decision gate)*
-4. Build at the spec's interfaces with [`tdd`](../tdd/SKILL.md), one ticket at a time.
-5. Prove each behavior in the spec with [`verify-with-proof`](../verify-with-proof/SKILL.md).
-6. Review your own diff with [`code-review`](../code-review/SKILL.md).
-7. Finish with [`commit-rules`](../commit-rules/SKILL.md).
+4. For open-ended UI pieces, explore divergent options with [`prototype-ui`](../prototype-ui/SKILL.md) before committing to one implementation, then stress-test the promoted UI with [`break-ui`](../break-ui/SKILL.md). *(Decision gate)*
+5. Build at the spec's interfaces with [`tdd`](../tdd/SKILL.md), one ticket at a time.
+6. Prove each behavior in the spec with [`verify-with-proof`](../verify-with-proof/SKILL.md).
+7. Review your own diff with [`code-review`](../code-review/SKILL.md).
+8. Finish with [`commit-rules`](../commit-rules/SKILL.md).
 
 ### Refactor
 
@@ -95,5 +96,6 @@ Improve the codebase itself rather than one user-facing behavior. Push fixes as 
 - Rough prompt that needs deeper framing before starting: [`reframe`](../reframe/SKILL.md).
 - Independent second opinion on a hard call: [`council`](../council/SKILL.md).
 - Visual summaries and walkthroughs: [`show-me`](../show-me/SKILL.md) and [`explain-diff`](../explain-diff/SKILL.md).
+- UI exploration and worst-case layout stress testing: [`prototype-ui`](../prototype-ui/SKILL.md) and [`break-ui`](../break-ui/SKILL.md).
 - Opening or updating a PR (only when the user asks): [`stage-pr`](../stage-pr/SKILL.md), [`visual-pr-description`](../visual-pr-description/SKILL.md), and [`pr-comments`](../pr-comments/SKILL.md).
 - Pausing mid-task or wrapping up a session: [`handoff`](../handoff/SKILL.md) to pass state to a new session, or [`reflect`](../reflect/SKILL.md) to capture durable lessons.

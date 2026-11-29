@@ -64,6 +64,11 @@ Or copy a skill folder into `~/.claude/skills/`. Then run [`setup/install.sh`](s
    2. [`stage-pr`](stage-pr/SKILL.md)
    3. [`pr-comments`](pr-comments/SKILL.md) ships a [reply hook](pr-comments/hooks/review-reply-reminder.sh) (Claude Code) that reminds Claude a declined review comment needs a reason checked this session.
 
+### UI
+
+* [`prototype-ui`](prototype-ui/SKILL.md) builds 3 to 5 divergent working versions of a UI piece behind an instant visual picker, then promotes the chosen direction and removes the prototype files.
+* [`break-ui`](break-ui/SKILL.md) stress-tests a UI component or screen with realistic, schema-backed worst-case data and reports breaks before fixing.
+
 ### Architecting, gardening
 
 Ordered from highest-leverage structural checks down to prose:

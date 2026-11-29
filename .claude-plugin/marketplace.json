@@ -15,6 +15,7 @@
       "strict": false,
       "skills": [
         "./audit-chat-history",
+        "./break-ui",
         "./browser-tools",
         "./claude-security-projects",
         "./code-review",
@@ -35,6 +36,7 @@
         "./perf-review",
         "./pmode",
         "./pr-comments",
+        "./prototype-ui",
         "./reflect",
         "./reframe",
         "./security-advisory",
@@ -113,6 +115,15 @@
       "name": "audit-chat-history",
       "description": "Use when the user invokes audit-chat-history or asks to audit Claude Code chat history for failure points, skill effectiveness, or prompting style.",
       "source": "./audit-chat-history",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "break-ui",
+      "description": "Use when asked to stress-test a UI component or screen with worst-case data, find layout or formatting edge cases, or try breaking a view with extreme inputs, missing fields, or huge lists.",
+      "source": "./break-ui",
       "strict": false,
       "skills": [
         "./"
@@ -293,6 +304,15 @@
       "name": "pr-comments",
       "description": "Use when replying to or resolving PR review comments, or staging/drafting PR review comments without posting them. Covers mechanics, not judgment about what to fix.",
       "source": "./pr-comments",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "prototype-ui",
+      "description": "Use when building or exploring a UI component or view where comparing several distinct visual or interaction options beats guessing one upfront, such as \"prototype a toast\", \"show me a few options for the pricing card\", or \"try different layouts for X\".",
+      "source": "./prototype-ui",
       "strict": false,
       "skills": [
         "./"
