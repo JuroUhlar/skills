@@ -1,4 +1,4 @@
-// Run: node --test 'perf-review/scripts/*.test.ts'
+// Run: node --test 'skills/perf-review/scripts/*.test.ts'
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, statSync, symlinkSync, writeFileSync } from "node:fs";

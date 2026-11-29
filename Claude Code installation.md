@@ -1,7 +1,8 @@
 # Claude Code installation
 
-[`setup/install.sh`](setup/install.sh) wires this repo into Claude Code wherever the skills are copied or symlinked instead of installed as the plugin. It is idempotent: rerun it after pulling changes to it. It:
+[`setup/install.sh`](setup/install.sh) wires this repo into Claude Code wherever the skills are copied or symlinked instead of installed as the plugin. It is idempotent: rerun it after pulling changes or adding, renaming, or removing skills. It:
 
+- Symlinks each skill in `skills/` into `~/.agents/skills/<name>` (and prunes stale links pointing into this repo) on local machines, leaving local-only folders (`fp-*`, `scrawl/`, `synced/`, `.local.env`) untouched.
 - Registers the skills' hooks in `settings.json`. Hooks in skill folders only load through the plugin.
 - Imports [`setup/CLAUDE.md`](setup/CLAUDE.md) into `~/.claude/CLAUDE.md` (via `@` import) and syncs it into `~/.codex/AGENTS.md` (inside a fenced block) when Codex is installed. These are rules that skill descriptions alone don't trigger.
 - Writes the subagent roles in [`agents/`](agents/README.md) to `~/.claude/agents`, and to `~/.codex/agents` if Codex is installed.
@@ -14,11 +15,13 @@
 
 ## Local
 
-The skills load through the `~/.claude/skills` → `~/.agents/skills` symlink. Run once:
+Clone this repo anywhere (for example `~/Documents/Code/skills`), keep `~/.claude/skills` symlinked to `~/.agents/skills`, and run:
 
 ```bash
-~/.agents/skills/setup/install.sh
+~/Documents/Code/skills/setup/install.sh
 ```
+
+`install.sh` creates per-skill symlinks in `~/.agents/skills/` pointing at `skills/*` and removes stale ones after a rename or delete.
 
 ## Cloud
 
@@ -28,13 +31,13 @@ Setup script for Claude Code cloud environments (claude.ai/code). Paste it into 
 #!/bin/bash
 set -euo pipefail
 
-# rev: 5  (bump to force a rebuild after pushing skill changes)
+# rev: 6  (bump to force a rebuild after pushing skill changes)
 SK_DIR="/opt/juraj-skills"
 
 git clone --depth 1 https://github.com/JuroUhlar/skills "$SK_DIR"
 
 mkdir -p ~/.claude/skills
-for d in "$SK_DIR"/*/; do
+for d in "$SK_DIR"/skills/*/; do
   [ -f "$d/SKILL.md" ] && cp -r "${d%/}" ~/.claude/skills/
 done
 
@@ -44,4 +47,4 @@ command -v jq >/dev/null || { apt-get update -qq && apt-get install -y -qq jq; }
 
 ## What needs it
 
-- The hooks in `*/hooks/` need `jq`.
+- The hooks in `skills/*/hooks/` need `jq`.

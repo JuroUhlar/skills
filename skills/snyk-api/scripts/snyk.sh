@@ -2,12 +2,21 @@
 # Read-only Snyk API client. Usage:
 #   snyk.sh <path> [jq-filter]   e.g. snyk.sh "/rest/orgs?limit=100" '.data[].attributes.slug'
 #   snyk.sh --all <path> [jq-filter]   follow REST pagination (links.next), print one JSON page per line
-# Loads SNYK_TOKEN (and optional SNYK_API_HOST, SNYK_API_VERSION) from ../../.local.env.
+# Loads SNYK_TOKEN (and optional SNYK_API_HOST, SNYK_API_VERSION) from ../.env.local,
+# ../../.local.env (when invoked via ~/.agents/skills/snyk-api), or ~/.agents/skills/.local.env.
 set -euo pipefail
 
-env_file="$(cd "$(dirname "$0")/../.." && pwd)/.local.env"
-if [[ -f "$env_file" ]]; then set -a; . "$env_file"; set +a; fi
-: "${SNYK_TOKEN:?SNYK_TOKEN missing; add it to $env_file}"
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+for candidate in \
+  "$(cd "$script_dir/.." && pwd)/.env.local" \
+  "$(cd "$script_dir/../.." && pwd)/.local.env" \
+  "$HOME/.agents/skills/.local.env"; do
+  if [[ -f "$candidate" ]]; then
+    set -a; . "$candidate"; set +a
+    break
+  fi
+done
+: "${SNYK_TOKEN:?SNYK_TOKEN missing; add it to $HOME/.agents/skills/.local.env or $(cd "$script_dir/.." && pwd)/.env.local}"
 host="${SNYK_API_HOST:-https://api.snyk.io}"
 version="${SNYK_API_VERSION:-2026-03-25}"
 

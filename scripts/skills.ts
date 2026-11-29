@@ -10,6 +10,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 
 const ROOT = resolve(import.meta.dirname, "..");
+const SKILLS_DIR = join(ROOT, "skills");
 const MARKETPLACE = join(ROOT, ".claude-plugin", "marketplace.json");
 const README = join(ROOT, "README.md");
 const MAX_INSPIRATION = 3;
@@ -20,13 +21,14 @@ type Frontmatter = {
   metadata?: { inspiration?: string[] | string };
 };
 
-/** Top-level skill folders that ship, skipping gitignored ones (fp-*, .trash, ...). */
+/** Skill folders under skills/ that ship, skipping gitignored ones. */
 function publicSkills(): string[] {
-  const dirs = readdirSync(ROOT)
-    .filter((name) => existsSync(join(ROOT, name, "SKILL.md")))
+  if (!existsSync(SKILLS_DIR)) return [];
+  const dirs = readdirSync(SKILLS_DIR)
+    .filter((name) => existsSync(join(SKILLS_DIR, name, "SKILL.md")))
     .sort();
-  const ignored = new Set(gitCheckIgnore(dirs));
-  return dirs.filter((name) => !ignored.has(name));
+  const ignored = new Set(gitCheckIgnore(dirs.map((name) => `skills/${name}`)));
+  return dirs.filter((name) => !ignored.has(`skills/${name}`));
 }
 
 function gitCheckIgnore(paths: string[]): string[] {
@@ -42,25 +44,25 @@ function gitCheckIgnore(paths: string[]): string[] {
 }
 
 function frontmatter(skill: string): Frontmatter {
-  const text = readFileSync(join(ROOT, skill, "SKILL.md"), "utf8");
+  const text = readFileSync(join(SKILLS_DIR, skill, "SKILL.md"), "utf8");
   const match = text.match(/^---\n([\s\S]*?)\n---\n/);
-  if (!match) throw new Error(`${skill}/SKILL.md has no frontmatter`);
+  if (!match) throw new Error(`skills/${skill}/SKILL.md has no frontmatter`);
   try {
     return parseYaml(match[1]) as Frontmatter;
   } catch (error) {
     const reason = (error as Error).message.split("\n")[0];
-    throw new Error(`${skill}/SKILL.md: invalid frontmatter (${reason})`);
+    throw new Error(`skills/${skill}/SKILL.md: invalid frontmatter (${reason})`);
   }
 }
 
 /**
  * Merge every skill's hooks/hooks.json for the bundle. A skill's own plugin loads its file
- * automatically, but the bundle's root is the repo, so script paths gain the skill folder.
+ * automatically, but the bundle's root is skills/, so script paths gain the skill folder.
  */
 function bundleHooks(skills: string[]): Record<string, unknown[]> | undefined {
   const merged: Record<string, unknown[]> = {};
   for (const skill of skills) {
-    const file = join(ROOT, skill, "hooks", "hooks.json");
+    const file = join(SKILLS_DIR, skill, "hooks", "hooks.json");
     if (!existsSync(file)) continue;
     const text = readFileSync(file, "utf8").replaceAll("${CLAUDE_PLUGIN_ROOT}/", `\${CLAUDE_PLUGIN_ROOT}/${skill}/`);
     for (const [event, matchers] of Object.entries(JSON.parse(text).hooks as Record<string, unknown[]>)) {
@@ -73,11 +75,11 @@ function bundleHooks(skills: string[]): Record<string, unknown[]> | undefined {
 function renderMarketplace(): string {
   const marketplace = JSON.parse(readFileSync(MARKETPLACE, "utf8"));
   const skills = publicSkills();
-  // The bundle ships the whole repo so relative links between skills resolve.
+  // The bundle ships skills/ so relative links between sibling skills resolve.
   const bundle = {
     name: "all",
     description: "Every skill in this marketplace, including the pmode router. Install this or individual skills, not both.",
-    source: "./",
+    source: "./skills",
     strict: false,
     skills: skills.map((skill) => `./${skill}`),
     hooks: bundleHooks(skills),
@@ -87,7 +89,7 @@ function renderMarketplace(): string {
     ...skills.map((skill) => ({
       name: skill,
       description: (frontmatter(skill).description ?? "").split(/\s+/).join(" ").trim(),
-      source: `./${skill}`,
+      source: `./skills/${skill}`,
       strict: false,
       skills: ["./"],
     })),
@@ -111,7 +113,7 @@ function markdownFiles(): string[] {
       if (statSync(path).isDirectory()) return walk(path);
       return path.endsWith(".md") ? [path] : [];
     });
-  return [README, ...publicSkills().flatMap((skill) => walk(join(ROOT, skill)).sort())];
+  return [README, ...publicSkills().flatMap((skill) => walk(join(SKILLS_DIR, skill)).sort())];
 }
 
 function check(): string[] {
@@ -138,7 +140,7 @@ function check(): string[] {
     if (plugin.version) errors.push(`${relative(ROOT, MARKETPLACE)}: plugin ${plugin.name} sets version, which blocks updates`);
   }
   for (const skill of skills) {
-    const manifest = join(ROOT, skill, ".claude-plugin", "plugin.json");
+    const manifest = join(SKILLS_DIR, skill, ".claude-plugin", "plugin.json");
     if (existsSync(manifest) && JSON.parse(readFileSync(manifest, "utf8")).version) {
       errors.push(`${relative(ROOT, manifest)}: sets version, which blocks updates`);
     }
@@ -150,15 +152,15 @@ function check(): string[] {
 
   const readme = readFileSync(README, "utf8");
   for (const skill of skills) {
-    if (!readme.includes(`](${skill}/SKILL.md)`)) errors.push(`README.md: skill ${skill} is not listed`);
+    if (!readme.includes(`](skills/${skill}/SKILL.md)`)) errors.push(`README.md: skill ${skill} is not listed`);
   }
 
   for (const skill of skills) {
-    const hooksDir = join(ROOT, skill, "hooks");
+    const hooksDir = join(SKILLS_DIR, skill, "hooks");
     if (!existsSync(hooksDir)) continue;
     const hooksJsonPath = join(hooksDir, "hooks.json");
     if (!existsSync(hooksJsonPath)) {
-      errors.push(`${skill}/hooks: missing hooks.json`);
+      errors.push(`skills/${skill}/hooks: missing hooks.json`);
       continue;
     }
     let hooksJsonText = "";
@@ -167,11 +169,11 @@ function check(): string[] {
       hooksJsonText = readFileSync(hooksJsonPath, "utf8");
       parsedHooks = JSON.parse(hooksJsonText);
     } catch (error) {
-      errors.push(`${skill}/hooks/hooks.json: invalid JSON (${(error as Error).message})`);
+      errors.push(`skills/${skill}/hooks/hooks.json: invalid JSON (${(error as Error).message})`);
       continue;
     }
     if (!parsedHooks.hooks || typeof parsedHooks.hooks !== "object") {
-      errors.push(`${skill}/hooks/hooks.json: missing top-level "hooks" object`);
+      errors.push(`skills/${skill}/hooks/hooks.json: missing top-level "hooks" object`);
       continue;
     }
 
@@ -181,12 +183,12 @@ function check(): string[] {
         for (const entry of matcher.hooks ?? []) {
           const cmd = entry.command ?? "";
           for (const [, relPath] of cmd.matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/([^\s"']+)/g)) {
-            const target = join(ROOT, skill, relPath);
+            const target = join(SKILLS_DIR, skill, relPath);
             referencedScripts.add(target);
             if (!existsSync(target)) {
-              errors.push(`${skill}/hooks/hooks.json: missing hook script ${relPath}`);
+              errors.push(`skills/${skill}/hooks/hooks.json: missing hook script ${relPath}`);
             } else if (!relPath.endsWith(".sh") && (statSync(target).mode & 0o111) === 0) {
-              errors.push(`${skill}/${relPath}: hook script is not executable (run chmod +x)`);
+              errors.push(`skills/${skill}/${relPath}: hook script is not executable (run chmod +x)`);
             }
           }
         }
@@ -197,14 +199,14 @@ function check(): string[] {
       if (!entry.endsWith(".sh")) continue;
       const scriptPath = join(hooksDir, entry);
       if ((statSync(scriptPath).mode & 0o111) === 0) {
-        errors.push(`${skill}/hooks/${entry}: script is not executable (run chmod +x)`);
+        errors.push(`skills/${skill}/hooks/${entry}: script is not executable (run chmod +x)`);
       }
       const syntax = spawnSync("bash", ["-n", scriptPath], { encoding: "utf8" });
       if (syntax.status !== 0) {
-        errors.push(`${skill}/hooks/${entry}: bash syntax error (${(syntax.stderr || "").trim()})`);
+        errors.push(`skills/${skill}/hooks/${entry}: bash syntax error (${(syntax.stderr || "").trim()})`);
       }
       if (!referencedScripts.has(scriptPath)) {
-        errors.push(`${skill}/hooks/${entry}: unreferenced by hooks.json`);
+        errors.push(`skills/${skill}/hooks/${entry}: unreferenced by hooks.json`);
       }
     }
   }
@@ -240,7 +242,7 @@ function runEvals(extraArgs: string[]): number {
   writeFileSync(join(plugin, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "all" }));
   // Skip local secrets (gitignored .env.local, token files) so eval sessions never see them.
   const isSecret = (src: string) => /(^|\/)(\.env\.local|\.notion-token\.json)$/.test(src);
-  for (const skill of publicSkills()) cpSync(join(ROOT, skill), join(plugin, "skills", skill), { recursive: true, filter: (src) => !isSecret(src) });
+  for (const skill of publicSkills()) cpSync(join(SKILLS_DIR, skill), join(plugin, "skills", skill), { recursive: true, filter: (src) => !isSecret(src) });
   cpSync(join(ROOT, "evals"), join(plugin, "evals"), {
     recursive: true,
     filter: (src) => !src.startsWith(join(ROOT, "evals", "results")),

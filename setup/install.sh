@@ -8,6 +8,7 @@ set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 claude_dir=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+skills_dir=${AGENTS_SKILLS_DIR:-$HOME/.agents/skills}
 settings=$claude_dir/settings.json
 memory=$claude_dir/CLAUDE.md
 
@@ -15,18 +16,56 @@ command -v jq >/dev/null || { echo "install.sh needs jq" >&2; exit 1; }
 mkdir -p "$claude_dir"
 [ -s "$settings" ] || echo '{}' > "$settings"
 
+# Symlink each skill into ~/.agents/skills so Claude Code (via ~/.claude/skills -> ~/.agents/skills),
+# Codex, and GitHub Copilot CLI read them while local-only folders stay untouched.
+# Skip when skills were copied into a real ~/.claude/skills directory and ~/.agents/skills does not exist.
+if [ -d "$skills_dir" ] || [ -L "$claude_dir/skills" ] || [ ! -d "$claude_dir/skills" ]; then
+  if [ "$skills_dir" != "$repo" ] && [ "$skills_dir" != "$repo/skills" ]; then
+    mkdir -p "$skills_dir"
+    for d in "$repo"/skills/*/; do
+      [ -f "$d/SKILL.md" ] || continue
+      name=$(basename "$d")
+      target=${d%/}
+      link="$skills_dir/$name"
+      if [ -e "$link" ] && [ ! -L "$link" ]; then
+        echo "warning: skipping $link (exists and is not a symlink)" >&2
+      else
+        ln -sfn "$target" "$link"
+      fi
+    done
+    for link in "$skills_dir"/*; do
+      [ -L "$link" ] || continue
+      dest=$(readlink "$link")
+      case "$dest" in
+        "$repo"/skills/*)
+          [ -f "$dest/SKILL.md" ] || rm "$link"
+          ;;
+      esac
+    done
+  fi
+fi
+
 # Synced claude.ai plugins load as `<name>@synced` next to the skill folders, so each skill
 # would be listed twice. Disable every synced plugin that shares a name with a skill here.
-skills=$(for d in "$repo"/*/; do [ -f "$d/SKILL.md" ] && basename "$d"; done | jq -R . | jq -s .)
+skills=$(for d in "$repo"/skills/*/; do [ -f "$d/SKILL.md" ] && basename "$d"; done | jq -R . | jq -s .)
 
 # Every skill's hooks/hooks.json, with ${CLAUDE_PLUGIN_ROOT} pointing at that skill's folder.
-hooks=$(for f in "$repo"/*/hooks/hooks.json; do
+hooks=$(for f in "$repo"/skills/*/hooks/hooks.json; do
+  [ -f "$f" ] || continue
   jq --arg root "$(dirname "$(dirname "$f")")" '.hooks | map_values(map(.hooks |= map(.command |= gsub("\\$\\{CLAUDE_PLUGIN_ROOT\\}"; $root))))' "$f"
 done | jq -s 'reduce .[] as $h ({}; reduce ($h | to_entries[]) as $e (.; .[$e.key] += $e.value))')
 
-# Replace hooks registered earlier from this repo (any command under it), keep everyone else's.
-jq --arg repo "$repo/" --argjson ours "$hooks" --argjson skills "$skills" '
-  def mine: [.hooks[]?.command // empty] | any(contains($repo));
+# Replace hooks registered earlier from this repo (current path or legacy ~/.agents/skills/<skill>/hooks/),
+# keep everyone else's.
+jq --arg repo "$repo/" --arg skills_dir "$skills_dir/" --argjson ours "$hooks" --argjson skills "$skills" '
+  def mine:
+    [.hooks[]?.command // empty] | any(. as $cmd |
+      ($cmd | contains($repo)) or
+      ($skills | any(. as $s |
+        ($cmd | contains($skills_dir + $s + "/hooks/")) or
+        ($cmd | contains($skills_dir + "skills/" + $s + "/hooks/"))
+      ))
+    );
   .hooks = (reduce (((.hooks // {}) | keys) + ($ours | keys) | unique)[] as $event (.hooks // {};
     .[$event] = ([.[$event][]? | select(mine | not)] + ($ours[$event] // []))))
   | .enabledPlugins = ((.enabledPlugins // {}) + ($skills | map({key: "\(.)@synced", value: false}) | from_entries))
@@ -148,4 +187,4 @@ if [ -d "$copilot_dir" ]; then
   done
 fi
 
-echo "Hooks, global instructions, subagents, and synced-duplicate suppression installed from $repo"
+echo "Skill symlinks, hooks, global instructions, subagents, and synced-duplicate suppression installed from $repo"
