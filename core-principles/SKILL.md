@@ -83,7 +83,7 @@ Model valid states in the type system so illegal combinations fail to compile ra
 - Use narrow enums or literal unions instead of plain strings or numbers, and distinct nominal/branded types for values that share a primitive (like `UserId` vs `OrderId`).
 - Handle every variant exhaustively so adding a new case fails to compile wherever it is unhandled.
 - Derive types from the source-of-truth schema (OpenAPI, DB migrations, runtime schema) instead of maintaining a hand-written copy.
-- Prove invariants to the type checker or fix the model instead of bypassing it with unsafe casts, escape hatches, or compiler suppressions.
+- Prove invariants (rules that must always hold) to the type checker or fix the model instead of bypassing it with unsafe casts, escape hatches, or compiler suppressions.
 - Stopping rule: strengthen a type only where a loose type forces a runtime check or throw (like `first(items)` requiring a non-empty list). Stop once callers handle the looser shape naturally (`sum([]) === 0`).
 
 For TypeScript specifics, see [`typescript-best-practices`](../typescript-best-practices/SKILL.md).

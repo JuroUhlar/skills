@@ -31,7 +31,7 @@ TypeScript specifics for [Make wrong state unrepresentable](../core-principles/S
 
 ## Constructing types and small tools
 
-- Encode invariants in the shape: non-empty `[T, ...T[]]`, even length `[T, T][]`, range `{ start: Date; durationMs: number }` (derive `end`).
+- Encode invariants (rules that must always hold) in the shape: non-empty `[T, ...T[]]`, even length `[T, T][]`, range `{ start: Date; durationMs: number }` (derive `end`).
 - Use `satisfies` over `as` or broad annotations so known keys stay narrow (`const handlers = { start, stop } satisfies Record<string, Handler>` catches `handlers.strat`). Never `as unknown as T`.
 - Derive shapes with `Pick`, `Omit`, `Parameters`, `ReturnType`, `Awaited`, and `typeof` instead of hand-copying interfaces.
 - Use object arguments when a function takes 2+ parameters so swapped arguments fail to compile; skip on hot paths where allocation matters.

@@ -20,6 +20,7 @@ Keep repo documentation small, accurate, and high-signal so humans and agents re
 - **`AGENTS.md`:** brief signpost pointing agents to the repo's key docs (`ADRS.md`, `GLOSSARY.md`, `STANDARDS.md`, and `SPEC.md` when present) and always-on rules.
 - **`GLOSSARY.md`:** shared domain vocabulary for humans and agents.
 - **`STANDARDS.md`:** repo-specific quality rules and conventions for code review that cannot be expressed in automated checks.
+- **`SECURITY_MODEL.md` (optional):** threat model, trust boundaries, enforced invariants (rules that must always hold), and owner-confirmed scanner exclusions for repos with non-trivial security boundaries. Create or audit it with [`security-model`](../security-model/SKILL.md); never overwrite GitHub's `SECURITY.md`.
 - **Project verification skill (`verify-<app>`):** instructions for running the app end to end and capturing proof instead of guessing from code. Create or audit it with [`create-verification-skill`](../create-verification-skill/SKILL.md).
 
 ## Docs checklist

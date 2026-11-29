@@ -92,6 +92,7 @@ Ordered from highest-leverage structural checks down to prose:
 ### Security
 
 * [`security-advisory`](security-advisory/SKILL.md)
+* [`security-model`](security-model/SKILL.md) writes or audits a repository's `SECURITY_MODEL.md` (exposure, trust boundaries, enforced invariants, reportable finding classes, and owner-confirmed exclusions) for security reviewers and scanners. Invoke by name.
 * [`claude-security-projects`](claude-security-projects/SKILL.md) creates and configures Claude Security projects, using the internal API for what the connector can't set (excluded folders, context-only repositories). It updates itself when the API changes.
 * [`snyk-api`](snyk-api/SKILL.md) reads Snyk dashboard data (orgs, projects, issues) through the REST API. The token stays in the gitignored `.local.env`.
 
@@ -115,7 +116,10 @@ Ordered from highest-leverage structural checks down to prose:
 
 Invoke only by name; not yet linked from other skills.
 
+Everybody goes from spec to code. But going from code to spec is also powerful: 
+
 * [`exp-formal-verification`](exp-formal-verification/SKILL.md) model-checks a design with TLA+ and [everystate](https://github.com/mattzcarey/everystate) to find races and bad step orders.
+* [`exp-reverse-spec`](exp-reverse-spec/SKILL.md) extracts an outside-in behavior spec from existing code using a uniform matrix of variants and failure cases to surface bugs, contradictions, and missing edge cases.
 
 ## Subagents
 

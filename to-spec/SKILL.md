@@ -26,7 +26,7 @@ Use the project's domain vocabulary (from `GLOSSARY.md` if present) and invent n
   ```
   1. As a <actor>, I want <capability>, so that <reason>
   ```
-- **Decisions:** state only constraints that fix the interface or behavior (invariants, error shapes, or compatibility), with no file paths or build order. Keep a prototype snippet only when it expresses a decision more clearly than prose (such as a schema, type shape, or state machine).
+- **Decisions:** state only constraints that fix the interface or behavior: invariants (rules that must always hold), error shapes, or compatibility, with no file paths or build order. Keep a prototype snippet only when it expresses a decision more clearly than prose (such as a schema, type shape, or state machine).
 - **Out of scope:** list what you explicitly refused to include. An empty list means boundaries were not drawn.
 
 ## BAD vs GOOD

@@ -18,7 +18,7 @@ If a climb log already exists, read it first and resume from where it stopped.
 Before editing code, settle these four essentials with the user (skip anything already stated) and record them in the climb log:
 
 - **Metric and exact scenario:** the exact number and situation users wait for ("gzipped consumer bundle size of `@acme/sdk`", "Lambda cold-start p95", or "wall time of CI PR checks on a warm cache", not "make it faster").
-- **Correctness guard:** the exact output, test suite, exports, or invariants that must not regress. Only the user can relax a guard.
+- **Correctness guard:** the exact output, test suite, exports, or invariants (rules that must always hold) that must not regress. Only the user can relax a guard.
 - **Stop target (ceiling) and budget:** the value where further gains stop mattering, and how many iterations or how much time to spend.
 - **Scope and holdout inputs:** which changes are allowed (code, config, dependencies, parallelism, caching) and, when the workload varies across inputs, two input sets: `dev` inputs used during tuning and separate unseen `holdout` inputs set aside until the end. Holdout inputs catch overfitting (for example, a fast path tuned to a small fixture that slows down real workloads). If there is only one fixed target (such as one repo's CI pipeline or one SDK bundle), note that there is no separate holdout.
 

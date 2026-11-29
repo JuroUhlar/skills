@@ -23,7 +23,7 @@ npx everystate pcal Spec.tla               # translate PlusCal
 npx everystate -simulate num=10000 Spec.tla  # random behaviours when the model is too big; a pass covers only those
 ```
 
-- Exit codes: `0` nothing found, `10` false `ASSUME`, `11` deadlock, `12` invariant violated, `13` liveness violated, `150`/`151` spec/cfg doesn't parse.
+- Exit codes: `0` nothing found, `10` false `ASSUME`, `11` deadlock, `12` invariant (a rule that must always hold) violated, `13` liveness violated, `150`/`151` spec/cfg doesn't parse.
 - On failure, `trace` is the shortest list of `{action, state}` steps that reaches it.
 - `-workers auto` uses every core. No TLAPS proofs. A few million states is fine.
 

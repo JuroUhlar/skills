@@ -26,6 +26,7 @@
         "./diagnose-bug",
         "./edit-notion-page",
         "./exp-formal-verification",
+        "./exp-reverse-spec",
         "./explain-diff",
         "./grill-me",
         "./handoff",
@@ -41,6 +42,7 @@
         "./reflect",
         "./reframe",
         "./security-advisory",
+        "./security-model",
         "./show-me",
         "./snyk-api",
         "./stage-pr",
@@ -221,6 +223,15 @@
       ]
     },
     {
+      "name": "exp-reverse-spec",
+      "description": "Use when the user invokes exp-reverse-spec to extract an outside-in behavior spec from existing code and surface bugs, contradictions, and missing edge cases.",
+      "source": "./exp-reverse-spec",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
       "name": "explain-diff",
       "description": "Use when the user invokes explain-diff or asks for a rich, interactive explanation of a code change, diff, branch, or PR.",
       "source": "./explain-diff",
@@ -350,6 +361,15 @@
       "name": "security-advisory",
       "description": "Use when drafting, reviewing, or publishing a security advisory (GHSA, CVE) for a vulnerability in your own project.",
       "source": "./security-advisory",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "security-model",
+      "description": "Use when asked to write, review, or update a repository's SECURITY_MODEL.md to document its threat model, trust boundaries, security invariants, reportable finding classes, and exclusions for security reviewers and scanners.",
+      "source": "./security-model",
       "strict": false,
       "skills": [
         "./"
