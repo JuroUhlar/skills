@@ -14,7 +14,7 @@ Find the bugs and design problems that matter most. Report a few solid findings 
 
 ## Setup
 
-1. **Base commit:** use the git ref (branch, tag, or commit) the user gave you. If they did not give one, use the PR's `baseRefName` from `gh pr view --json baseRefName`, or fall back to `main` or `master`. Confirm the base commit exists with `git rev-parse`, check that `git diff <base>...HEAD` is non-empty, and read `git log <base>..HEAD --oneline`. Skip lockfiles. For uncommitted changes, use `git diff` and `git diff --staged`.
+1. **Base commit:** use the git ref (branch, tag, or commit) the user gave you. If they did not give one, use the PR's `baseRefName` from `gh pr view --json baseRefName`, or fall back to `main` or `master`. For a branch on `origin`, run `git fetch origin <branch>` and use `origin/<branch>` (not the local branch) as `<base>` so a stale ref does not skew the diff. Confirm `<base>` exists with `git rev-parse`, check that `git diff <base>...HEAD` is non-empty, and read `git log <base>..HEAD --oneline`. Skip lockfiles. For uncommitted changes, use `git diff` and `git diff --staged`.
 2. **Goal of the change:** write a short summary of what this change is trying to do, using the first source you find in this order:
    - What the user told you.
    - The PR description or linked issue.
@@ -30,7 +30,7 @@ Find the bugs and design problems that matter most. Report a few solid findings 
    - Database writes or migrations
    - Public APIs or performance-sensitive code
 5. **Prior discussion (for PRs):** read the PR description, top-level comments, review summaries, and every inline comment thread, including resolved and outdated threads and their replies. Use `gh pr view --comments`, `gh api --paginate repos/<owner>/<repo>/pulls/<number>/comments`, and the GraphQL `reviewThreads` query for `isResolved` and `isOutdated`. Decisions to leave something for later often live in top-level comments.
-6. **Announce your review mode** before reading the diff, sized from `git diff --stat`:
+6. **Announce your review mode** before reading the diff, sized from the same diff command(s) with `--stat` (`git diff --stat <base>...HEAD`, or `git diff --stat` plus `git diff --staged --stat` for uncommitted changes):
    `Mode: three sub-agents | one sub-agent | direct (<reason>); High-risk areas: <areas or none>`.
 
 ## How to run the review
@@ -78,7 +78,7 @@ Check repo standards first (citing the file and rule), then design quality per [
 
 - **Ways to remove complexity** (flag complexity added by this change; put pre-existing design debt outside the goal under **Follow-ups**):
   - `if`/`else` branches bolted on instead of fitting the feature into the data model.
-  - Logic placed in the wrong architectural layer.
+  - Logic placed in the wrong architectural layer or module.
   - Type casts or silent fallbacks that hide unclear rules.
   - Old internal APIs kept alive when nothing outside the repo uses them.
   - Files pushed past roughly 1,000 lines.
@@ -109,8 +109,6 @@ Focus only on bugs and risks that can hurt users in production. Skip style, nami
 2. **Real cause versus symptom:** flag patches that hide the real problem:
    - Guard checks that mask bad state.
    - Retries that paper over a broken contract.
-   - Type casts that silence a design error.
-   - Fixes placed in the wrong module.
 3. **Reliability and security** per [`core-principles#failure-modes-and-boundaries`](../core-principles/SKILL.md#failure-modes-and-boundaries):
    - Retries that are safe to run twice (idempotent), and real locks or separate targets for concurrent writes.
    - Failed checks that deny access instead of letting requests through, and timeouts plus size limits on external calls.
@@ -127,11 +125,7 @@ As the lead reviewer, you hold context the sub-agents do not (constraints, earli
 
 - **Check whether this should be built at all:** if concrete evidence shows the repo or platform already solves the problem, a core assumption is false, or a small constraint removes the need for the change, put that at the top under **Summary** and **Open questions** instead of burying it in line comments.
 - **Verify before reporting:** try to prove every P0 and P1 finding before keeping it (see [Prove it](#prove-it)), and re-trace P2 and P3 findings in the code.
-- **Cut noise:** always keep real security and correctness bugs, even when they are awkward to raise. Drop:
-  - Minor nitpicks and personal style preferences.
-  - Bugs that cannot happen in practice.
-  - Patterns that already match the rest of the repo.
-  - Issues in untouched code.
+- **Cut noise:** always keep real security and correctness bugs, even when they are awkward to raise. Drop patterns that already match the rest of the repo and issues in untouched code.
 - **Merge duplicates:** combine overlapping findings across review areas into one item at the highest severity, framed around production impact if it is a real bug, and tag every area that caught it (for example `[production, intent]`). If more than about 5 blocking findings remain, filter harder so only true blockers stay.
 
 ### Stay inside the change's goal
@@ -167,13 +161,15 @@ Default to P1 or P2. Code smells are P2 or P3 unless they cause a real bug.
 
 ## Output
 
+Omit `Strengths`, `Follow-ups`, `Dismissed`, `Declined to judge`, and `Open questions` when empty.
+
 0. **Process:** review mode and reason, which sub-agents ran, how many findings were proven versus unproven, and any skipped steps with why.
-1. **Strengths:** brief, specific callouts with `file:line`. Omit if none.
+1. **Strengths:** brief, specific callouts with `file:line`.
 2. **Findings (P0 to P3):** `#<number> P<severity>: <title> [<areas>]`, location (file, line, symbol), impact, fix direction, and `Proof: proven (command and output)` or `Proof: unproven (<reason>)`. P2 and P3 findings may use `Proof: traced`.
 3. **Follow-ups:** out-of-scope improvements, one line each, non-blocking.
 4. **Dismissed:** dropped findings with one line and reason each (including items dropped because of prior discussion) so the user can override.
 5. **Declined to judge and Open questions:** behaviors left out under Intent and tests, plus blockers or ambiguities only.
-6. **Summary:** one paragraph with the verdict (`approve`, `approve with follow-ups`, or `request changes`) and final finding counts for each review area after merging duplicates.
+6. **Summary:** one paragraph with the verdict (`approve`, `approve with follow-ups`, or `request changes`), final finding counts for each review area after merging duplicates, and residual risks or unverified assumptions when there are no findings.
 
 ## Acting on findings (self-review)
 
