@@ -110,6 +110,7 @@ Ordered from highest-leverage structural checks down to prose:
 * [`reflect`](reflect/SKILL.md) mines the current session for durable lessons and routes each to a skill edit or repo backlog item.
 * [`audit-chat-history`](audit-chat-history/SKILL.md) runs the [`reflect`](reflect/SKILL.md) taxonomy across monthly Claude Code transcripts to track failure points, repo gaps, and skills that don't load or don't work.
 * [`hill-climb`](hill-climb/SKILL.md) runs hypothesis-driven performance optimization with an A/A noise floor, profiling, correctness guards, and holdout verification.
+* [`socratic-tutor`](socratic-tutor/SKILL.md) teaches a topic through diagnostic checks, one-question-at-a-time Socratic drills, an ASCII skill map, and spaced review instead of lecturing.
 * [`perf-review`](perf-review/SKILL.md) collects your GitHub, Slack, Jira, and Notion activity for a review period and the year before, and builds an HTML report comparing them, with highlights. Invoke by name.
 
 ### Experimental

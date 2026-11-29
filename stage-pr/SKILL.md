@@ -21,7 +21,7 @@ If the work has a ticket (in the branch name, like `INTER-1234-feat-...`, or in 
 - Never run `gh pr ready`, `gh pr merge`, or `gh pr merge --auto`, and don't force-push or edit CI workflows to force a green result. The PR stays a draft for the user, unless the user said in this session to merge once it's green.
 - Reply to and resolve only Copilot (bot) review comments. Never reply to, resolve, or react to a human reviewer's comments unless the user asked in this session, even when asked to "implement" or "address" them. Fix the code, then tell the user in chat which commit addresses which comment, or offer drafted replies (see [`pr-comments`](../pr-comments/SKILL.md#who-not-to-reply-to)).
 - Decline a Copilot comment only with a reason you checked this session; an unchecked reason is a guess, so say so or fix it.
-- At most 3 Copilot review rounds. After the third, stop and list the open comments instead of fixing them.
+- At most 2 Copilot review rounds by default (3 only if round 2 still has a real defect). After the cap, stop and list the open comments instead of chasing another pass.
 - The same CI failure survives 2 fix attempts: stop and report what you tried instead of trying a third.
 - A notification or check-in that changes nothing gets one line or no reply. Ask a pending question once; don't repeat it on every check-in.
 - Stop and report when a failure is outside this PR, or when a comment needs a product call.
@@ -35,8 +35,8 @@ For every failure or review finding
 * Read failing CI log (if exists) and fix failures if they are in this PR or easy to fix. 
   * If the failure is outside this PR or hard to fix, report it and ask the user to fix it.
 * Review Copilot findings without getting bullied into scope creep. Judge each against the PR's goal, never accept all by default:
-  * **Fix**: a real defect or a small nit inside the change.
-  * **Decline** with a checked reason: wrong, or contradicts the goal.
+  * **Fix**: a real defect inside the change (fix small nits on round 1 only; on round 2+, fix real defects only so nits do not trigger another review cycle).
+  * **Decline** with a checked reason: wrong, taste-only nit after round 1, or contradicts the goal.
   * **Follow-up**: correct but grows the change. Reply that it's out of scope, list it for the user.
 * Verify locally (if cheap)
 * Push 

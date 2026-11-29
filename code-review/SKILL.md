@@ -175,6 +175,13 @@ Default to P1 or P2. Code smells are P2 or P3 unless they cause a real bug.
 5. **Declined to judge and Open questions:** behaviors left out under Intent and tests, plus blockers or ambiguities only.
 6. **Summary:** one paragraph with the verdict (`approve`, `approve with follow-ups`, or `request changes`) and final finding counts for each review area after merging duplicates.
 
+## Acting on findings (self-review)
+
+Do not overcook a diff by looping abstract reviews or accepting every suggestion blindly:
+
+- **Cap self-review at one full pass.** After fixing accepted findings, re-check only the lines you changed instead of running another full review from scratch.
+- **Judge every finding against the goal.** Fix real defects and clear improvements inside the goal; reject suggestions that contradict the goal, churn working code for taste, or add speculative abstractions (state why); defer valid out-of-scope ideas to follow-ups instead of expanding the diff.
+
 ## Next
 
 - When reviewing someone else's PR, offer to stage the findings the user picks with [`pr-comments`](../pr-comments/SKILL.md). Never post comments automatically.

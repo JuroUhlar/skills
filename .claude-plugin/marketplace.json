@@ -45,6 +45,7 @@
         "./security-model",
         "./show-me",
         "./snyk-api",
+        "./socratic-tutor",
         "./stage-pr",
         "./tdd",
         "./to-spec",
@@ -388,6 +389,15 @@
       "name": "snyk-api",
       "description": "Use when asked about Snyk data, such as vulnerabilities, issues, projects, orgs, or what the Snyk dashboard shows for a repo or package.",
       "source": "./snyk-api",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "socratic-tutor",
+      "description": "Use when the user asks to be taught, tutored, quizzed, or drilled on a topic (\"teach me X\", \"tutor me\", \"quiz me on X\", \"help me master X\"). Skip for one-off \"explain X\" or \"what is X\" lookup questions.",
+      "source": "./socratic-tutor",
       "strict": false,
       "skills": [
         "./"
