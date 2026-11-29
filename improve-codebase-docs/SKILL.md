@@ -33,7 +33,7 @@ Evaluate a repo's docs and in-code documentation against seven properties:
 - **Small `AGENTS.md`:** contains only pointers to other files and rules that apply to every task. Review-time rules live in `STANDARDS.md`, and lines that do not change behavior are deleted.
 - **No mechanical rules in prose:** rules that architecture, types, a linter, a CI check, or a test can enforce have been handed to [`improve-codebase-guardrails`](../improve-codebase-guardrails/SKILL.md) and deleted from prose.
 - **Accurate claims and matching vocabulary:** every claim matches the current code, and code names (variables, functions, files) match `GLOSSARY.md` with one name per concept and no synonym drift across modules.
-- **Self-documenting code and clean comments:** keep comments only for public API contracts, external-constraint explanations with a link, and line-scoped lint or type suppressions with a reason. Simplify confusing code we own instead of explaining it, and delete comments that are:
+- **Self-documenting code and clean comments:** keep comments only for public API contracts, 1-line external, business, or design-constraint explanations (linked to `ADRS.md`, `SPEC.md`, or an external source; keep full rationale in docs), and line-scoped lint or type suppressions with a reason. Simplify confusing code we own instead of explaining it, and delete comments that are:
   - narration or restatements of the code
   - change history or PR and chat references
   - commented-out code

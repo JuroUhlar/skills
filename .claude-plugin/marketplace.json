@@ -25,6 +25,7 @@
         "./create-verification-skill",
         "./diagnose-bug",
         "./edit-notion-page",
+        "./exp-comment-audit",
         "./exp-formal-verification",
         "./exp-fuzz",
         "./exp-reverse-spec",
@@ -210,6 +211,15 @@
       "name": "edit-notion-page",
       "description": "Use when creating, editing, or rewriting a Notion page through the Notion MCP (notion-update-page, update_content, replace_content).",
       "source": "./edit-notion-page",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "exp-comment-audit",
+      "description": "Use when the user invokes exp-comment-audit to strip comment slop, verify keep-list exceptions, and flag workaround comments or suppressions for refactoring.",
+      "source": "./exp-comment-audit",
       "strict": false,
       "skills": [
         "./"

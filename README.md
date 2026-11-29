@@ -122,6 +122,7 @@ Everybody goes from spec to code. But going from code to spec is also powerful:
 * [`exp-formal-verification`](exp-formal-verification/SKILL.md) model-checks a design with TLA+ and [everystate](https://github.com/mattzcarey/everystate) to find races and bad step orders.
 * [`exp-reverse-spec`](exp-reverse-spec/SKILL.md) extracts an outside-in behavior spec from existing code using a uniform matrix of variants and failure cases to surface bugs, contradictions, and missing edge cases.
 * [`exp-fuzz`](exp-fuzz/SKILL.md) hunts bugs across input domains and action sequences using property-based, differential, and stateful fuzz testing.
+* [`exp-comment-audit`](exp-comment-audit/SKILL.md) audits diffs or repos against a strict comment keep list, verifies workaround claims, and flags unsafe suppressions and prose-enforced constraints.
 
 ## Subagents
 

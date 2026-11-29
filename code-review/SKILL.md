@@ -95,7 +95,7 @@ Check repo standards first (citing the file and rule), then design quality per [
   - **Message chains:** long chains like `a.b().c().d()` digging deep through objects.
   - **Middle man:** a wrapper that only delegates everything to another object.
   - **Refused bequest:** a subclass that ignores or overrides most of what it inherits.
-- **Comments:** keep only public API docs, links explaining an external constraint, and single-line lint or type overrides that state why. Flag comments that:
+- **Comments:** keep only public API docs, 1-line external, business, or design-constraint explanations (linked to an ADR, spec, or source), and single-line lint or type overrides that state why. Flag comments that:
   - Restate what the code already says.
   - Describe edit history or reference PRs or chats.
   - Comment out old code.
