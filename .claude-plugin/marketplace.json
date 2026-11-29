@@ -171,7 +171,7 @@
     },
     {
       "name": "core-principles",
-      "description": "Use when planning, designing, refactoring, or reviewing system architecture or code, when judging a diff's size or structure, when you are torn between two options, or when the user says to apply core engineering principles or rules",
+      "description": "Use when answering design or architecture trade-off questions (\"should X live in A or B?\"), weighing two options, planning or reviewing system architecture, judging a diff's size or structure, or when asked to apply core engineering principles.",
       "source": "./core-principles",
       "strict": false,
       "skills": [
