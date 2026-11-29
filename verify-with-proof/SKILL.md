@@ -10,56 +10,57 @@ metadata:
 
 # Verify with proof
 
-No success claim without evidence from the real artifact, observed this turn. "Should work", "compiles", "agent said done" are not evidence.
+Never claim work is done, fixed, or passing without evidence observed from the real artifact in this turn. "Should work", "compiles", and "a sub-agent said done" are not evidence.
 
 ## Define the check first
 
-State what done means as checks you can run, not a mood: command, observable, expected result. Re-read the spec/ticket and list each requirement; passing tests ≠ requirements met.
+State what done means as runnable checks, not a vague impression: name the command, what you will observe, and the expected result. Re-read the spec or ticket and check every requirement, because passing unit tests do not mean all requirements are met.
 
 - BAD: "login works"
-- GOOD: "POST /login with expired token → 401, no session row written; valid token → 200 + row"
+- GOOD: "POST /login with an expired token returns 401 and writes no session row; a valid token returns 200 and creates the row."
 
-The check must be **red-capable**: it asserts the exact symptom, so it fails on the old behavior and passes on the new. "Runs without erroring" is not a check. Expected values come from an independent source (spec, known-good literal), never recomputed the way the code does it.
+Make every check capable of failing on the old behavior and passing on the new one. "Runs without error" is not a check. Take expected values from an independent source (the spec or a known-good literal), never recomputed the same way the code computes them.
 
-The user stated a gate (a command, an expected output, "must be empty")? Run exactly that and quote its raw output. Anything other than the expected result is a failure: stop and report it, don't reinterpret it as "effectively clean".
+When the user specifies a gate (a command, an expected output, or "must be empty"), run that exact command and quote its raw output. Treat any mismatch as a failure: stop and report it instead of calling it "effectively clean".
 
-Size the check to the risk. For many similar targets (pages, endpoints, files), sample and say how many and how you chose them. Ask before a check that will take more than ~10 minutes.
+Size your check to the risk. When verifying many similar targets (pages, endpoints, or files), sample them and report how many you checked and how you picked them. Ask before starting any check that takes more than 5 minutes.
 
-No check possible (needs prod access, human clicks)? Say so, list what you tried, ask. Don't substitute a proxy.
+When no real check is possible (for example, it requires production access or human clicks), say so, list what you tried, and ask. Never substitute a weaker proxy check.
 
 ## Prove it against the real thing
 
-- **Real user path.** Drive the running app the way a user does: real binary/PTY for CLI, real browser for UI, real request for API. Not internal setters, test-only endpoints, or mocks (unless a production boundary already isolates the external system).
-- **Read the actual value**, not a cached or derived view. Process alive? Check the process, not a log's mtime. Written? Read it back.
-- **Observe side effects** (files, rows, messages sent), not just what's visible.
-- **Dry-run / test modes:** observe what they actually skip. Some still hit the network.
-- **Verification fails or looks odd → suspect your observation method first.**
-- Reuse the repo's project verification skill, if present. Otherwise build a throwaway probe; don't add dependencies to the repo for it.
-- A repo with several entry points to a feature: one convenient path is incomplete proof.
-- Script the check so a reviewer can re-run it; keep script + output as the artifact and link it from the PR. Beats an eyeballed one-off.
+- **Use the real user path:** drive the running app the way a user does (real binary or PTY for a CLI, real browser for a UI, real HTTP request for an API). Avoid internal setters, test-only endpoints, or mocks unless a production boundary already isolates the external system.
+- **Pick the right environment for the loop:** run locally while iterating on an unfinished change for fast feedback. When confirming a finished PR in a repo with PR preview deployments, you can verify against the preview URL to test the real deployed build without spinning up the full local stack (check whether it shares a staging backend before mutating data).
+- **Read the actual value:** check the real state rather than a cached or derived indicator. Check that a process is alive rather than reading a log timestamp; read back written records or files.
+- **Observe side effects:** verify database rows, created files, or sent messages, not only visible UI text.
+- **Check dry-run and test modes:** observe what they actually skip, because some still hit the network.
+- **Suspect your observation first:** when verification fails or looks strange, verify that your test setup is actually observing the right thing before blaming the app.
+- **Reuse existing verification skills:** use the repo's project verification skill (`verify-<app>`) if one exists. Otherwise write a throwaway probe without adding repo dependencies.
+- **Cover every entry point:** when a feature has multiple entry points, testing one convenient path is incomplete proof.
+- **Prefer reusable scripts:** script the check so a reviewer can re-run it, keep the script and its output as an artifact, and link them from the PR.
 
 ## Baseline, then after
 
-Same command, data, environment on both. Baseline = merge base / parent / current broken state.
+Run the exact same command, data, and environment for both baseline and after states, where baseline is the merge base, parent commit, or current broken state.
 
-- Bug fix: the symptom must reproduce before the change, gone after. The after-state comes from the running changed build, not compilation or unit tests alone.
-- Regression test: write → pass → revert fix → **must fail** → restore → pass.
-- Flaky symptom: raise the repro rate (loop 100×, stress, narrow timing) before judging.
+- **Bug fix:** reproduce the symptom before the fix, then confirm it is gone on the running changed build (not compilation or unit tests alone).
+- **Regression test:** write the test, watch it pass with the fix, revert the fix to confirm the test fails, then restore the fix and confirm it passes again.
+- **Flaky symptom:** raise the reproduction rate first (loop 100 times, add load, or narrow timing) before judging whether it is fixed.
 
 ## Delegation
 
-Agent reports success → check the diff/artifact yourself.
+When a sub-agent reports success, inspect its diff, logs, or screenshots yourself before relaying the result.
 
 ## Report
 
-Lead with the status and the evidence: command → output, before vs after. Make it visual, use screenshots if helpful. Name what you did not verify. If a check couldn't run, say "unverified" or "inconclusive"; never soften a failure, never imply success you didn't observe.
+Lead with the verdict and the concrete evidence: exact command, observed output, and before versus after. Include screenshots for visual changes, and state explicitly what you did not verify. If a check could not run, call it "unverified" or "inconclusive". Never soften a failure or imply success you did not observe.
 
 ## Hygiene
 
-- **Redact** secrets (`<REDACTED>`) in shown commands, outputs, and artifacts. Drive loops via env vars; quote only lines carrying signal.
-- Cleanup: stop only processes you started (never kill by name); remove scratch state, **keep the evidence**.
-- Sensitive artifacts (prompts, bodies, heap dumps, private screenshots): inline minimal, don't write to disk without consent.
-- Shared instance that can't be isolated: don't double-drive it.
+- **Redact secrets:** replace secret values with `<REDACTED>` in shown commands, outputs, and artifacts. Pass secrets through environment variables and quote only lines that carry signal.
+- **Clean up safely:** stop only processes you started (by PID or process group, never by process name), remove scratch files, and keep the evidence folder.
+- **Protect sensitive artifacts:** keep sensitive data (such as prompts, private payloads, heap dumps, or private screenshots) minimal in chat and do not write it to disk without consent.
+- **Respect shared instances:** never drive a shared instance concurrently when it cannot be isolated.
 
 ## Next
 

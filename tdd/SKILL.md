@@ -10,79 +10,107 @@ metadata:
 
 # Test-Driven Development
 
-Red → green loop. This skill makes the loop produce tests worth keeping. Consult every section before and during the loop, not after.
+Write tests that protect real user and caller behavior, or audit an existing suite for gaps and weak tests. Consult every relevant section before you write code, not after.
 
-Read the project's domain glossary (`GLOSSARY.md` if present) so test names match its language, and respect recorded constraints in `ADRS.md` (or `docs/adr/` or `CONTRIBUTING.md` if present).
+Read `GLOSSARY.md` (if present) so your test names match the project's domain vocabulary, and respect recorded constraints in `ADRS.md` (or `docs/adr/` or `CONTRIBUTING.md` if present).
+
+## Test checklist
+
+Good tests share five properties:
+
+- **Tested at public interfaces:** assert observable outcomes through the outermost practical interface (see [Interfaces: where tests go](#interfaces-where-tests-go)).
+- **Concrete, independent expectations:** derive expected values from known-good literals or the spec (see [Anti-patterns](#anti-patterns)).
+- **Fails on real regressions:** breaking a production branch, side effect, or validation fails at least one test (see [Before done: mutation check](#before-done-mutation-check)).
+- **Minimal, faithful mocks:** mock only external boundaries and assert the real component's behavior (see [Mocking](#mocking)).
+- **Worth maintaining:** every test guards a lasting user or caller contract (see [When a test isn't worth it](#when-a-test-isnt-worth-it)).
+
+## Choose the mode
+
+- **Building or fixing behavior:** agree on the interfaces first ([Interfaces: where tests go](#interfaces-where-tests-go)), then follow [The loop](#the-loop) one vertical slice at a time.
+- **Auditing existing tests:** score the suite against the **Test checklist** and follow [Auditing existing tests](#auditing-existing-tests).
 
 ## Interfaces: where tests go
 
-Test through the public **interface**: where callers observe behavior without reaching inside. Never against internals.
+Test through the public **interface**, where callers observe behavior without reaching inside. Never test internals directly.
 
-**Test only at pre-agreed interfaces.** Before writing any test, list the interfaces and confirm them with the user; no test at an unconfirmed one. Interfaces in a spec the user already confirmed count as confirmed. One line per interface: what it catches, what it misses. Ask: "Which public interfaces should we test?"
-
-**Prefer the outermost interface.** Fewer, broader tests beat many narrow ones.
-- Default: e2e or route-level tests, one per user story or expected behavior in the spec.
-- Unit tests only at a module boundary, or for logic with many input/output cases that are costly to reach from outside (a filter, a parser, a pricing rule).
-- Drop to a lower level when the outer one is slow or flaky to set up (see [When a test isn't worth it](#when-a-test-isnt-worth-it)).
-- BAD: a unit test for a thin route handler whose route an e2e test already covers.
-- GOOD: a table of inputs and outputs for the filter function that handler calls.
+- **Agree on interfaces first:** before writing any test, list the public interfaces you plan to test and confirm them with the user. Interfaces in a spec the user already confirmed count as confirmed. Write one line per interface stating what it catches and what it misses, then ask: "Which public interfaces should we test?"
+- **Prefer the outermost interface:** fewer, broader tests beat many narrow ones.
+  - Default to end-to-end or route-level tests, one per user story or expected behavior in the spec.
+  - Write unit tests only at a module boundary, or for logic with many input/output cases that are expensive to reach from outside (such as a filter, parser, or pricing rule).
+  - Drop to a lower level when the outer one is slow or flaky to set up (see [When a test isn't worth it](#when-a-test-isnt-worth-it)).
+  - BAD: a unit test for a thin route handler whose route an end-to-end test already covers.
+  - GOOD: a table of inputs and outputs for the filter function that handler calls.
 
 See [Pre-factor](../core-principles/SKILL.md#pre-factor) for when to refactor before adding a test.
 
 ## The loop
 
-1. **Name the break.** Before writing the test: which production change should make it fail, and is that change a bug or a decision? Can't name one → redesign the test around an observable behavior.
-2. **Red.** One test, one behavior, real code. Run it. It must *fail* (not error) for the expected reason: feature missing, not a typo or bad import. Passes immediately → it tests existing behavior; fix the test. Bug fix: the failure must show the reported symptom.
-3. **Green.** Minimum code to pass. No speculative options or features.
-   - Never edit a test to fit a wrong implementation; never weaken an assertion unless the expected behavior genuinely changed.
-   - Code written before its test: delete it, restart from the test. Don't keep it "as reference". Throwaway exploration is fine; discard it.
-4. **Refactor.** With the test green, clean up what this cycle made messy (duplication, names, shape). No new behavior; tests stay green after each change. Nothing to clean → skip.
-5. **Check.** Run the targeted test, then the project's full suite before calling it done. Report every failure by name, including ones you didn't cause.
-6. **Repeat** as a vertical slice: one interface → one test → one implementation. Each test is a tracer bullet informed by the last cycle.
+1. **Name the break:** before writing the test, state which production change should make it fail and confirm that change would be a real bug, not an intentional choice. If you cannot name one, redesign the test around an observable behavior.
+2. **Red:** write one test for one behavior against real code and run it. Confirm it fails (not errors on a typo or bad import) because the behavior is missing. If it passes immediately, it is testing existing behavior, so fix the test. For a bug fix, confirm the failure shows the reported symptom.
+3. **Green:** write the minimum production code needed to make the test pass, with no speculative options or features.
+   - Never edit a test to fit a wrong implementation, and never weaken an assertion unless the expected behavior genuinely changed.
+   - If you wrote production code before its test, delete it and restart from the test instead of keeping it "as reference". Throwaway exploration is fine as long as you discard it.
+4. **Refactor:** once the test is green, clean up any duplication, naming, or shape issues this cycle introduced without adding behavior. Keep tests green after each change, and skip this step if nothing needs cleanup.
+5. **Check:** run the targeted test, then run the project's full test suite before calling the work done. Report every failure by name, including ones you did not cause.
+6. **Repeat in vertical slices:** build one interface, one test, and one implementation at a time so each cycle informs the next.
 
 ## When a test isn't worth it
 
-Don't force one when the path is unclear or costly: broad harness setup, brittle mocks, production-only state, slow e2e, vague repro. Prefer no new test over a bad one (mostly tests mocks, encodes implementation, timing-dependent, deleted right after proving the fix). Use the closest executable check instead (script, repro command, browser automation) per [`verify-with-proof`](../verify-with-proof/SKILL.md), and say so in the report.
+Do not force an automated test when the path is unclear or costs too much to maintain, such as:
+- heavy setup or brittle mocks
+- production-only state
+- slow end-to-end flows with an unclear reproduction
+
+Prefer no new test over a bad one (one that mostly tests mocks, encodes implementation details, depends on fragile timing, or would be deleted right after proving a fix). Use the closest executable check instead (a script, reproduction command, or browser check) per [`verify-with-proof`](../verify-with-proof/SKILL.md), and note why in your report.
 
 ## Anti-patterns
 
-- **Implementation-coupled**: mocks internal collaborators, tests private methods, verifies through a side channel (querying the DB instead of the interface). Tell: breaks on refactor with no behavior change.
-- **Tautological**: expected value recomputed the way the code does it (`expect(add(a, b)).toBe(a + b)`). Expected values come from an independent source: known-good literal, worked example, the spec.
-- **Vacuous**: would still pass if every imported function returned `undefined`. Loose assertions (`toBeDefined`, `toBeTruthy`, `not.toThrow`, `toBeGreaterThan(0)`), call-only checks (`toHaveBeenCalled`), assertions on data the test built itself. Fix: call the subject with one concrete input, assert the literal output or effect. For an absence, also assert the presence on another input.
-- **Change detector**: only an intentional decision can fail it (constant's value, message wording, private structure). Test the behavior that depends on the decision: not `MAX_RETRIES === 5` but "a failing call is retried 5 times; a 6th never happens".
-- **Testing the framework**: assert the contract your code makes at its boundary, not upstream mechanics.
-- **Conversation-fitted**: proves only the current change, not a behavior the suite needs. Tell: the test name restates the task, bug, or review comment, not something users or callers rely on. It tests one specific scenario that happened to be reported, not something you would write when building the test suite from scratch.
-- **Horizontal slicing**: all tests first, then all code. Tests verify imagined behavior and go insensitive to real change.
+- **Implementation-coupled:** mocks internal collaborators, tests private methods, or checks a side channel (such as querying the database directly instead of reading through the public interface). Tell: the test breaks during a refactor with no behavior change.
+- **Tautological:** recomputes the expected value the same way the production code does (`expect(add(a, b)).toBe(a + b)`).
+- **Vacuous:** would still pass if every imported function returned `undefined`. Watch for loose assertions (`toBeDefined`, `toBeTruthy`, `not.toThrow`, `toBeGreaterThan(0)`), call-only checks (`toHaveBeenCalled`), or assertions on data the test built itself. Assert a literal output or effect for a concrete input, and when asserting an absence, also assert presence on another input.
+- **Change detector:** fails only on an intentional choice (a constant's value, exact message wording, or private structure). Instead of checking `MAX_RETRIES === 5`, verify that a failing call retries 5 times and does not make a 6th attempt.
+- **Testing the framework:** tests upstream framework behavior instead of the contract your code makes at its boundary.
+- **Conversation-fitted:** proves only the current prompt rather than a lasting contract. Tell: the test name restates the task, bug, or review comment instead of behavior callers rely on.
 
 ## Mocking
 
-Mock only at system boundaries (external APIs, time/randomness, and DB/filesystem only when a test DB or temp dir is impractical), never internal collaborators.
+Mock only at external system boundaries (external APIs, time or randomness, and databases or filesystems only when a test database or temp directory is impractical), never internal collaborators.
+
 - **A mock earns no assertions:** assert the real component's behavior, not the mock's presence. If the mock is what you are checking, unmock it or delete the assertion.
-- **Mock at the right level:** learn every side effect of the real method first; mock the slow or external call below it and keep what the test depends on real.
-- **Keep mocks faithful:** assert contract-critical arguments and order, give each branch (success, error, malformed) its own fixture, and mirror the complete real structure rather than only fields the test reads.
-- **Keep test helpers out of production classes.** When mock setup outgrows the test logic, switch to an integration test with real components.
+- **Mock at the right level:** learn every side effect of the real method first, mock the slow or external call below it, and keep the logic you care about real.
+- **Keep mocks faithful:** assert contract-critical arguments and call order, give each branch (success, error, malformed) its own fixture, and mirror the complete real structure rather than only the fields your test reads.
+- **Keep test helpers out of production classes:** when mock setup grows larger than the test logic, switch to an integration test with real components.
 
 ## Before done: mutation check
 
-Mentally mutate the production code: wrong constant or argument, wrong branch, missing side effect, empty/default return, missing validation (zero, empty, malformed). Each realistic mutation should fail at least one test. One nothing catches is unprotected behavior, or a tautological test.
+Reading tests alone makes it easy to overestimate what they catch. Check whether realistic breaks in the code you touched would actually fail the suite:
+- change a constant or argument
+- flip or drop a branch
+- remove a side effect
+- return an empty or default value
+- skip validation for zero, empty, or malformed input
+
+For any critical behavior where you are unsure a test would catch the break, temporarily introduce that break, run the targeted test to verify it fails, and revert the break.
 
 ## Auditing existing tests
 
-Coverage % shows what ran, not what's protected. Judge tests by what they'd catch:
-- Scan the target against the anti-patterns above; list tests to rewrite or delete.
-- Run the mutation check mentally per behavior to find unprotected ones.
-- Then **offer** real mutation testing (the ecosystem's mutation tool, scoped to the audited files). Offer, don't run unprompted: it's slow. Surviving mutants = unprotected behavior; killed ones prove the tests work.
-- Report per feature: protected, unprotected (with the surviving mutation), and tests to fix or drop. Don't write new tests unless asked.
+Line coverage shows what ran, not what is protected. Judge existing tests by what regressions they actually catch:
+
+1. Scan the target tests against the **Test checklist** and [Anti-patterns](#anti-patterns), and list tests to rewrite or delete.
+2. Use real mutation testing to find unprotected behavior:
+   - Offer to run the ecosystem's mutation testing tool (such as Stryker, `mutmut`, or `cargo-mutants`) scoped to the audited files. Always ask first because mutation runs can be slow.
+   - When no mutation tool is available or a full run is too slow, spot-check the highest-risk paths by temporarily introducing a realistic break, running the tests to see if they fail, and reverting.
+   - Surviving mutants prove unprotected behavior; killed mutants prove the tests catch regressions.
+3. Report per feature what is protected, what is unprotected (with the surviving mutation), and which tests to fix or delete. Do not write new tests unless asked.
 
 ## When stuck
 
-- Hard to test → design too coupled; simplify the interface, inject dependencies.
-- Must mock everything → same.
-- Huge setup → extract helpers; still huge → simplify the design.
+- If code is hard to test or forces you to mock everything, the design is too coupled. Simplify the interface and inject dependencies.
+- If test setup is huge, extract shared helpers. If setup is still huge, simplify the design.
 
 ## Report
 
-Evidence, not outcome: the failing-before test and its failure, the passing-after run, full-suite status. No failing-before? Say why and name the closest check used.
+Report evidence, not just outcomes: the failing-before test and its error, the passing-after run, and the full-suite status. If there was no failing-before test, explain why and name the closest executable check you ran.
 
 ## Next
 

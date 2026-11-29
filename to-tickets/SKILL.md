@@ -8,41 +8,37 @@ metadata:
 
 # To tickets
 
-Break a spec, plan, or this conversation into **tickets**. Unless user specifically asks to build the project in horizontal layers, build in vertical slices - Each ticket is a tracer bullet: a narrow, complete path through every layer, demoable on its own, sized for one fresh context window.
+Break a spec, plan, or conversation into **tickets**. Unless the user specifically asks for horizontal layers, build in vertical slices: each ticket is a thin, complete path through every layer that you can verify and demo on its own and finish in one fresh session.
 
-Do not invent product decisions. If alignment is still open, stop and use [`grill-me`](../grill-me/SKILL.md). If the whole change fits one session, do not split.
+Do not invent product decisions. If alignment is still open, stop and run [`grill-me`](../grill-me/SKILL.md). If the whole change fits in one session, do not split it into tickets.
 
-Each ticket delivers behavior at the spec's interfaces.
+Every ticket delivers observable behavior at the spec's interfaces.
 
-## Vertical, not layers
+## Vertical slices, not layers
 
-A ticket ships one thin feature path (data, API, UI, tests). Not one layer. "What can I demo when this is done?" must have a behavior answer. No answer means the ticket is horizontal. Merge it.
+Each ticket ships one narrow feature path (data, API, UI, and tests), not one technical layer. You must be able to answer "What can I demo when this ticket is done?" with a user-visible behavior; if you cannot, the ticket is horizontal and you should merge it with another slice.
 
-Prefactor first when it makes the change easy.
+Land a pre-factoring ticket first when restructuring makes the feature slices much simpler.
 
-**Wide refactor exception.** One mechanical change with a huge blast radius (rename a column, retype a shared symbol) cannot land green as a tracer bullet. Sequence expand (new form beside old), migrate (batches that stay green), contract (delete the old form).
+- **Wide refactor exception:** a mechanical change with a huge blast radius (such as renaming a database column or retyping a shared symbol) cannot land as a single vertical slice. Sequence it as three phases: expand (add the new form beside the old), migrate (move callers in small green batches), and contract (delete the old form).
 
 ## Blocking edges
 
-Each ticket lists the tickets that must finish before it can start. A ticket with no blockers is on the frontier and can start now.
+List every ticket that must finish before a ticket can start. Any ticket with no unfinished blockers is ready to start now.
 
-## Quiz, then write
+## Confirm before writing
 
-Present a numbered list. For each ticket: title, blocked by, what it delivers.
+Present a numbered draft list first, giving each ticket's title, blockers, and what it delivers. Ask the user whether the slices are too coarse or too fine, whether any dependencies are missing or unnecessary, and whether to merge or split anything.
 
-Ask: too coarse or too fine? Are the edges real? Merge or split?
+The most common mistake is creating too many small tickets. Iterate until the user approves, then write the full tickets.
 
-The usual defect is too many tickets. Iterate until the user approves. Then write the tickets.
+## Ticket format
 
-## Ticket
+Use the project's domain vocabulary (from `GLOSSARY.md` if present) and leave out file paths. Include a prototype snippet only when it defines a decision more clearly than prose.
 
-Use the project's nouns. No file paths. A prototype snippet stays only when it encodes a decision more precisely than prose.
-
-**What to build.** End-to-end behavior, from the user's side. Not a layer list.
-
-**Blocked by.** Other tickets, or none.
-
-**Acceptance criteria.** Each one fails at the commit the implementer starts from. If it already passes, or only another ticket can satisfy it, it is the wrong criterion.
+- **What to build:** end-to-end behavior from the user's side, not a list of technical layers.
+- **Blocked by:** prerequisite tickets, or none.
+- **Acceptance criteria:** checks that fail at the starting commit and pass when this ticket is done. If a criterion already passes before you start, or requires another ticket to pass, rewrite it.
 
 ## BAD vs GOOD
 
@@ -54,4 +50,4 @@ GOOD (vertical):
 
 ## Next
 
-Offer to build the tickets with [`tdd`](../tdd/SKILL.md), one at a time, starting with a ticket that has no unfinished blockers. For several tickets, also offer [`orchestrator`](../orchestrator/SKILL.md) to hand each ticket to a fresh subagent.
+Offer to build the tickets with [`tdd`](../tdd/SKILL.md), one at a time, starting with a ticket that has no unfinished blockers. For several independent tickets, also offer [`orchestrator`](../orchestrator/SKILL.md) to hand each ticket to a fresh sub-agent.

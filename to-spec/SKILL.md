@@ -8,44 +8,35 @@ metadata:
 
 # To spec
 
-Write down the shared understanding as a **spec**: the client-exposed interface and the expected behavior. Not a step-by-step implementation plan.
+Write down your shared understanding as a **spec**: the client-exposed interface and expected behavior, not a step-by-step implementation plan.
 
-Do not interview. Synthesize only what this conversation and the codebase already settled. If a heading would need a new decision, leave it out. If alignment is still open, stop and use [`grill-me`](../grill-me/SKILL.md).
+Do not run a new interview here. Synthesize only what this conversation and the codebase already settled, and omit any heading that would require inventing a new decision. If key alignment is still open, stop and run [`grill-me`](../grill-me/SKILL.md) first.
 
 ## Interface first
 
-Sketch the public interfaces you will test at before the spec. Prefer existing interfaces. Prefer the highest interface. Ideal count is one.
+Sketch the public interfaces you will test at before writing the spec. Prefer existing interfaces and prefer the highest practical interface (ideally one). Confirm those interfaces with the user, then write the spec.
 
-Confirm the interfaces with the user, then write.
+## Spec sections
 
-## Spec
+Use the project's domain vocabulary (from `GLOSSARY.md` if present) and invent nothing just to fill a heading.
 
-Use the project's nouns. Invent nothing to fill a heading.
-
-**Problem.** From the user's side.
-
-**Interface.** What a caller can do: APIs, types, events, CLI, UI contracts. Not how the module is built.
-
-**Behavior.** Numbered observable outcomes:
-
-```
-1. As a <actor>, I want <capability>, so that <reason>
-```
-
-Cover the real branches (success, failure, empty, auth, idempotency). Drop stories nobody asked for.
-
-**Decisions.** Only constraints that fix the interface or behavior: invariants, error shape, compatibility. No file paths. No build sequence. Keep a prototype snippet only when it encodes a decision more precisely than prose (schema, type shape, state machine).
-
-**Out of scope.** The things you refused. An empty list is a defect.
+- **Problem:** describe the problem from the user's perspective.
+- **Interface:** list what a caller can do (APIs, types, events, CLI commands, or UI contracts), not how the module is built internally.
+- **Behavior:** list numbered observable outcomes covering real branches (success, failure, empty input, auth, and idempotency), dropping stories nobody asked for:
+  ```
+  1. As a <actor>, I want <capability>, so that <reason>
+  ```
+- **Decisions:** state only constraints that fix the interface or behavior (invariants, error shapes, or compatibility), with no file paths or build order. Keep a prototype snippet only when it expresses a decision more clearly than prose (such as a schema, type shape, or state machine).
+- **Out of scope:** list what you explicitly refused to include. An empty list means boundaries were not drawn.
 
 ## BAD vs GOOD
 
 BAD (implementation plan):
 `Add src/billing/Balance.ts, then a React query hook, then wire the nav.`
 
-GOOD (interface + behavior):
+GOOD (interface and behavior):
 `GET /accounts` returns `{ id, available }` for the signed-in user. Hidden accounts are omitted.
 
 ## Next
 
-Offer to split the spec with [`to-tickets`](../to-tickets/SKILL.md) if it doesn't fit one session, or to build it with [`tdd`](../tdd/SKILL.md) at the spec's interfaces.
+Offer to split the spec with [`to-tickets`](../to-tickets/SKILL.md) if it does not fit in one session, or to build it with [`tdd`](../tdd/SKILL.md) at the spec's interfaces.

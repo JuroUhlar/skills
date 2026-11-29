@@ -10,7 +10,7 @@ metadata:
 
 # Diagnose a bug
 
-Phases run in order. Skip one only with a stated reason.
+Run the phases below in order. Skip a phase only if you state why.
 
 ## CI failure fast-path
 
@@ -21,93 +21,97 @@ When asked why a CI run, deploy, or job failed, read the failing job's log first
 
 ## 1. Build a feedback loop
 
-The loop is the skill. With a command that goes red on _this_ bug, bisection and hypotheses become mechanical. Without one, reading code won't save you. Spend most effort here.
+The feedback loop is the heart of this skill. Once you have a command that reliably reproduces the bug, narrowing down the root cause becomes mechanical. Without a loop, reading code alone will mislead you, so spend most of your upfront effort here.
 
 ### Loop options
 
-If the repo has a project verification skill or documentation (`README.md`, `CONTRIBUTING.md`, etc.), start from how it drives the project. Then, roughly in order of preference:
+If the repo has a project verification skill or docs (`README.md`, `CONTRIBUTING.md`), start from how it runs the project. Otherwise pick the simplest option that reproduces the failure, roughly in this order:
 
-- Failing test at whatever level reaches the bug.
-- `curl`/HTTP script against a running dev server.
-- CLI run on a fixture, diffed against a known-good snapshot.
-- Headless browser script asserting on DOM, console, or network.
-- Replay of a captured request, payload, or event log.
-- Throwaway harness: minimal slice of the system, mocked deps.
-- Fuzz loop for "sometimes wrong output".
-- `git bisect run` when the bug appeared between two known states.
-- Differential run: same input through old vs new version or config.
-- Human in the loop, last resort: drive them with [scripts/hitl-loop.template.sh](scripts/hitl-loop.template.sh).
+- A failing test at whatever level reaches the bug.
+- A `curl` or HTTP script against a running dev server.
+- A CLI run on a fixture, diffed against a known-good snapshot.
+- A headless browser script asserting on the DOM, console, or network.
+- A replay of a captured request, payload, or event log.
+- A throwaway repro script running a minimal slice of the system with mocked external dependencies.
+- A fuzz loop for "sometimes wrong output".
+- `git bisect run` when the bug appeared between two known commits.
+- A differential run sending the same input through an old and new version or config.
+- A human in the loop as a last resort, driven with [scripts/hitl-loop.template.sh](scripts/hitl-loop.template.sh).
 
 ### Tighten the loop
 
-- Faster: cache setup, skip unrelated init, narrow scope.
-- Sharper: assert the exact symptom, not "didn't crash".
-- Deterministic: pin time, seed RNG, isolate filesystem and network.
+- **Make it faster:** cache setup, skip unrelated startup work, and narrow the scope.
+- **Make it sharper:** assert the exact symptom, not just "did not crash".
+- **Make it deterministic:** pin time, seed randomness, and isolate the filesystem and network.
 
 ### Flaky bugs
 
-Aim for a higher repro rate, not a clean repro. Loop the trigger 100×, parallelize, add stress, widen timing windows. 50% is debuggable, 1% isn't.
+Aim for a high reproduction rate instead of waiting for a 100% clean repro. Loop the trigger 100 times, run it in parallel, add load, or widen timing windows. A 50% repro rate is debuggable; 1% is not.
 
-### No loop possible
+### When no loop is possible
 
-Stop and say so. List what you tried. Ask for an environment that reproduces it, a captured artifact (HAR, logs, core dump, timestamped recording), or permission for temporary prod instrumentation. Don't hypothesize without a loop.
+Stop and say so. List what you tried, and ask for an environment that reproduces the bug, a captured artifact (such as a HAR file, logs, core dump, or timestamped recording), or permission to add temporary production instrumentation. Do not guess a fix without a loop.
 
 ### Loop done when
 
-You've run one named command (show invocation and output) that is:
+You have run one named command (showing its invocation and output) that:
 
-- Red-capable: hits the real code path and asserts the user's exact symptom.
-- Deterministic, or a pinned high repro rate.
-- Fast: seconds.
-- Runnable unattended (human only via the HITL script).
+- Fails on the real code path and asserts the user's exact symptom.
+- Reproduces deterministically, or at a measured high rate.
+- Finishes in seconds.
+- Runs unattended (involving a human only through the HITL script).
 
-Reading code to build a theory before this exists is the failure this skill prevents.
+Reading code to form a theory before this loop exists is the exact mistake this skill prevents.
 
 ## 2. Reproduce and minimize
 
-- Confirm it's the user's failure, not a nearby one. Wrong bug, wrong fix.
-- Capture the exact symptom so the fix can be checked against it.
-- Cut inputs, callers, config, data, and steps one at a time, re-running after each. Done when removing anything turns it green.
+- Confirm you are reproducing the user's actual failure, not a nearby one.
+- Capture the exact failing symptom so you can check the fix against it later.
+- Strip away inputs, callers, config, data, and steps one at a time, re-running after each cut. Stop when removing anything else makes the bug disappear.
 
 ## 3. Hypothesize
 
-- Write 3–5 ranked hypotheses before testing any. One hypothesis anchors.
-- Read the real source of code you suspect, including dependencies: a local checkout if one exists, else the installed package, not a minified bundle.
-- Each states a prediction: "If X is the cause, changing Y makes it disappear." No prediction, discard it.
-- Show the list to the user. They often re-rank instantly. Don't block if they're away.
+- Write 3 to 5 ranked hypotheses before testing any of them, so you do not anchor on your first guess.
+- Read the real source of the code you suspect, including dependencies (a local checkout if one exists, otherwise the installed package rather than a minified bundle).
+- Give each hypothesis a testable prediction: "If X is the cause, changing Y makes the failure disappear." Discard any hypothesis without a prediction.
+- Share the ranked list with the user because they can often re-rank it immediately. Do not block on their reply if they are away.
 
 ## 4. Instrument
 
-- Each probe tests one prediction. Change one variable at a time.
-- Debugger or REPL over logs. Targeted logs at boundaries that split hypotheses. Never log everything and grep.
-- Tag debug logs with a unique prefix (`[DEBUG-a4f2]`) so cleanup is one grep.
-- Perf: measure a baseline (timer, profiler, query plan) and bisect. Logs mislead here.
+- Test one prediction per probe, changing one variable at a time.
+- Prefer a debugger or REPL over broad logging. When you add logs, place targeted logs at boundaries that split your hypotheses instead of logging everything and grepping.
+- Tag temporary debug logs with a unique prefix (such as `[DEBUG-a4f2]`) so cleanup is one grep.
+- For performance bugs, measure a baseline with a timer, profiler, or query plan and bisect. Plain logs mislead on performance.
 
 ## 5. Fix with a regression test
 
-- Test first, but only where a test can reproduce the real bug pattern. A too-shallow test (single caller when the bug needs several, unit test missing the triggering chain) gives false confidence.
-- If no test can reproduce it, that's a finding. Record it.
-- Otherwise: minimized repro → failing test → fix → passing test → re-run the original phase 1 loop.
+- Write the regression test first whenever a test can reproduce the real bug pattern. Watch out for tests that are too shallow (such as testing a single caller when the bug requires two callers, or a unit test that skips the real triggering chain).
+- If no automated test can reproduce the bug, record that as a finding.
+- Otherwise follow this sequence: confirm the minimized repro fails, write the failing test, apply the fix, confirm the test passes, and re-run your original Phase 1 loop.
 
 ### Fix the root cause
 
-- No guards, retries, or catches that hide the symptom.
-- Fix every instance of the pattern, not just the reported one.
-- A numeric cap (retry limit, timeout, max size) lumps two failures together. Fix the bad behavior, not the count.
+- Fix the underlying bug instead of adding guards, retries, or catch blocks that hide the symptom.
+- Fix every instance of the pattern, not only the one reported.
+- Do not change a numeric cap (retry limit, timeout, or max size) when two distinct failure modes are lumped together; fix the bad behavior instead.
 
 ### When fixes keep failing
 
-- After 2 failed fixes that rest on the same premise, write the premise down and question it.
-- After 3, question the architecture before trying a 4th.
+- After 2 failed fixes built on the same premise, write the premise down and challenge it.
+- After 3 failed fixes, question the surrounding architecture before trying a fourth.
 
 ## 6. Clean up
 
-- Original loop no longer reproduces.
-- Regression test passes, or why none is possible is noted.
-- `[DEBUG-` prefix greps clean. Throwaway harnesses deleted.
-- Commit or PR states the confirmed hypothesis.
-- Say what would have prevented the bug (untestable code path, tangled callers, hidden coupling). See [Shape of the code](../core-principles/SKILL.md#shape-of-the-code).
+- Confirm your original loop no longer reproduces the bug.
+- Confirm the regression test passes, or explain why no automated test was possible.
+- Grep to confirm all `[DEBUG-` logs and throwaway scripts are removed.
+- State the confirmed root cause in the commit message or PR description.
+- Note what structural change or automated check would have prevented this bug class.
 
 ## Next
 
-Offer to prove the user's symptom is gone on the running build with [`verify-with-proof`](../verify-with-proof/SKILL.md).
+- Offer to prove the user's symptom is gone on the running build with [`verify-with-proof`](../verify-with-proof/SKILL.md).
+- If the bug exposed a recurring mistake class or structural gap, offer a separate follow-up pass (in its own commit or PR) with the matching gardening skill:
+  - [`improve-codebase-guardrails`](../improve-codebase-guardrails/SKILL.md) to catch the mistake class automatically with types, lint, or CI checks.
+  - [`improve-codebase-architecture`](../improve-codebase-architecture/SKILL.md) when weak boundaries or tangled code made the bug easy to introduce.
+  - [`improve-codebase-docs`](../improve-codebase-docs/SKILL.md) when missing constraints or stale docs misled contributors.
