@@ -19,7 +19,7 @@ Write or update a concise PR description that explains why the change exists and
 2. Gather only needed context: linked ticket/artifacts, complete PR diff, and enough surrounding code to explain behavior and ownership.
 3. Redact private details in any repo: exclude customer or org names, user emails, support-ticket contents, secrets, and personal data; describe the technical symptom instead. In public repos, also leave out vault or secret names. Slack and Jira links are fine.
 4. Draft the body using the template below. When updating an existing PR, rewrite to the template rather than appending, while preserving author-written sections (notes, screenshots, links); note any section you remove.
-5. Publish with `gh pr edit {number} --body` using a quoted heredoc (or pass to PR create), verify the update succeeded, and reply with a short summary and PR link.
+5. Publish with `gh pr edit {number} --body-file - <<'EOF'` (or `--body-file - <<'EOF'` on `gh pr create`) so backticks and `$` in Markdown code blocks are never expanded by the shell, verify the update succeeded, and reply with a short summary and PR link.
 
 ## Template
 

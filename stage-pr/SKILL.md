@@ -11,6 +11,8 @@ Open a PR in a draft state, with its body written by [`visual-pr-description`](.
 
 If the work has a ticket (in the branch name, like `INTER-1234-feat-...`, or in the conversation), start the title with `<KEY>: ` and link the ticket in the body. No ticket: ask once whether to link an existing one, create one, or open without.
 
+Before branching or reporting commits as unmerged, check `git diff --stat origin/main..HEAD` (or `gh pr list --head <branch> --state merged`): a squash-merged branch still shows commits in `git log origin/main..HEAD` even when its diff against base is empty.
+
 ## Related skills 
 
 * [`visual-pr-description`](../visual-pr-description/SKILL.md)

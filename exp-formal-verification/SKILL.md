@@ -39,7 +39,7 @@ npx everystate -simulate num=10000 Spec.tla  # random behaviours when the model 
 4. **State the properties.** A type invariant first (catches modelling mistakes), then the promise as an `INVARIANT` ("never bad") or a `PROPERTY` ("eventually good", needs fairness in `Spec`).
 5. **Read the result.** Retell a counterexample trace as a short story in the code's words. Then check the code: real bug, or a step the model allows that the code can't take?
 6. **See it fail.** Break the model the way the code could break (drop the guard, swap two steps) and confirm the checker reports it. Keep it as a second `.cfg`.
-7. **Report the scope.** What was checked, at which bounds, under which assumptions, and what the model leaves out. A pass covers the model at those bounds only.
+7. **Report the scope.** What was checked, at which bounds, under which assumptions, and what the model leaves out. A pass covers the model at those bounds only. Keep real findings on current code separate from Step 6's negative check, and label Step 6 in plain English (for example, "Spec mutation check: failed as expected") so it cannot be mistaken for a bug in the code.
 
 - Never weaken a property or the model to get a pass.
 - Don't change product code unless asked; a counterexample on current code is a finding.
@@ -79,6 +79,8 @@ Using it well:
 - A pass covers the recorded runs only. Run it in CI next to the model check, fed by an integration test that exercises retries and failures.
 
 ## Keep it for the next change
+
+Default to running specs in the session workspace and committing only code fixes and regression tests. Specs and conformance harnesses drift silently unless CI runs them, so commit `.tla`/`.cfg` files only for high-stakes protocols where CI will run the model check and conformance check.
 
 If the check should outlive the task, commit the spec and `.cfg` next to the code with:
 - the command that runs it
