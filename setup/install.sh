@@ -35,26 +35,30 @@ jq --arg repo "$repo/" --argjson ours "$hooks" --argjson skills "$skills" '
 # Import instead of copying, so edits to setup/CLAUDE.md apply without rerunning.
 start='<!-- juraj-skills:start -->'
 end='<!-- juraj-skills:end -->'
-block="$start
+upsert_block() {
+  local target=$1
+  local content=$2
+  touch "$target"
+  if grep -qF "$start" "$target"; then
+    BLOCK=$content awk -v s="$start" -v e="$end" '
+      $0 == s { print ENVIRON["BLOCK"]; skip = 1; next }
+      $0 == e { skip = 0; next }
+      !skip' "$target" > "$target.tmp" && mv "$target.tmp" "$target"
+  else
+    [ -s "$target" ] && echo >> "$target"
+    printf '%s\n' "$content" >> "$target"
+  fi
+}
+
+upsert_block "$memory" "$start
 @$repo/setup/CLAUDE.md
 $end"
-touch "$memory"
-if grep -qF "$start" "$memory"; then
-  BLOCK=$block awk -v s="$start" -v e="$end" '
-    $0 == s { print ENVIRON["BLOCK"]; skip = 1; next }
-    $0 == e { skip = 0; next }
-    !skip' "$memory" > "$memory.tmp" && mv "$memory.tmp" "$memory"
-else
-  [ -s "$memory" ] && echo >> "$memory"
-  echo "$block" >> "$memory"
-fi
 
 # Subagent roles: render agents/*.md into Claude Code and Codex formats.
 # Generated files carry a marker so stale ones can be removed.
 claude_model() { case $1 in strong) echo claude-opus-5-5 ;; mid) echo claude-sonnet-5-5 ;; cheap) echo claude-haiku-5-5 ;; esac; }
 codex_model() { case $1 in strong) echo "gpt-6.1-sol high" ;; mid) echo "gpt-6.1-terra medium" ;; cheap) echo "gpt-6-luna low" ;; esac; }
 
-# TODO: Evaluate this choice in future audits
 # Subagents with no model of their own (built-in general-purpose, web-fetch) otherwise run on
 # the main model. Default them to the mid tier; the roles below keep their own tier.
 jq --arg m "$(claude_model mid)" '.env.CLAUDE_CODE_SUBAGENT_MODEL = $m' "$settings" > "$settings.tmp" && mv "$settings.tmp" "$settings"
@@ -63,6 +67,14 @@ field() { awk -v k="$1" 'NR > 1 && /^---$/ { exit } NR > 1 && index($0, k ": ") 
 body() { awk 'n >= 2 { print } /^---$/ { n++ }' "$1"; }
 
 codex_dir=${CODEX_HOME:-$HOME/.codex}
+if [ -d "$codex_dir" ]; then
+  # Codex does not expand Claude's @file imports, so sync setup/CLAUDE.md inside a fenced block.
+  codex_rules=$(cat "$repo/setup/CLAUDE.md")
+  upsert_block "$codex_dir/AGENTS.md" "$start
+<!-- synced by setup/install.sh from setup/CLAUDE.md. Edit that file and rerun install.sh. -->
+$codex_rules
+$end"
+fi
 targets=("$claude_dir/agents")
 [ -d "$codex_dir" ] && targets+=("$codex_dir/agents")
 for dir in "${targets[@]}"; do

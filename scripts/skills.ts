@@ -153,6 +153,62 @@ function check(): string[] {
     if (!readme.includes(`](${skill}/SKILL.md)`)) errors.push(`README.md: skill ${skill} is not listed`);
   }
 
+  for (const skill of skills) {
+    const hooksDir = join(ROOT, skill, "hooks");
+    if (!existsSync(hooksDir)) continue;
+    const hooksJsonPath = join(hooksDir, "hooks.json");
+    if (!existsSync(hooksJsonPath)) {
+      errors.push(`${skill}/hooks: missing hooks.json`);
+      continue;
+    }
+    let hooksJsonText = "";
+    let parsedHooks: { hooks?: Record<string, Array<{ hooks?: Array<{ command?: string }> }>> };
+    try {
+      hooksJsonText = readFileSync(hooksJsonPath, "utf8");
+      parsedHooks = JSON.parse(hooksJsonText);
+    } catch (error) {
+      errors.push(`${skill}/hooks/hooks.json: invalid JSON (${(error as Error).message})`);
+      continue;
+    }
+    if (!parsedHooks.hooks || typeof parsedHooks.hooks !== "object") {
+      errors.push(`${skill}/hooks/hooks.json: missing top-level "hooks" object`);
+      continue;
+    }
+
+    const referencedScripts = new Set<string>();
+    for (const matchers of Object.values(parsedHooks.hooks)) {
+      for (const matcher of matchers) {
+        for (const entry of matcher.hooks ?? []) {
+          const cmd = entry.command ?? "";
+          for (const [, relPath] of cmd.matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/([^\s"']+)/g)) {
+            const target = join(ROOT, skill, relPath);
+            referencedScripts.add(target);
+            if (!existsSync(target)) {
+              errors.push(`${skill}/hooks/hooks.json: missing hook script ${relPath}`);
+            } else if (!relPath.endsWith(".sh") && (statSync(target).mode & 0o111) === 0) {
+              errors.push(`${skill}/${relPath}: hook script is not executable (run chmod +x)`);
+            }
+          }
+        }
+      }
+    }
+
+    for (const entry of readdirSync(hooksDir)) {
+      if (!entry.endsWith(".sh")) continue;
+      const scriptPath = join(hooksDir, entry);
+      if ((statSync(scriptPath).mode & 0o111) === 0) {
+        errors.push(`${skill}/hooks/${entry}: script is not executable (run chmod +x)`);
+      }
+      const syntax = spawnSync("bash", ["-n", scriptPath], { encoding: "utf8" });
+      if (syntax.status !== 0) {
+        errors.push(`${skill}/hooks/${entry}: bash syntax error (${(syntax.stderr || "").trim()})`);
+      }
+      if (!referencedScripts.has(scriptPath)) {
+        errors.push(`${skill}/hooks/${entry}: unreferenced by hooks.json`);
+      }
+    }
+  }
+
   for (const md of markdownFiles()) {
     const rel = relative(ROOT, md);
     const text = readFileSync(md, "utf8");

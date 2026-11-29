@@ -317,7 +317,7 @@
     },
     {
       "name": "orchestrator",
-      "description": "Use when running long or multi-step work, delegating to subagents or parallel agents, working autonomously while the user is away (\"I'm going to bed\", \"keep working on your own\"), or resuming after context compaction.",
+      "description": "Load this first, before reading files or spawning agents, when the user asks you to work autonomously while they are away (\"I'm going to bed\", \"keep working on your own\"), coordinate parallel subagents across independent tasks, or resume after context compaction.",
       "source": "./orchestrator",
       "strict": false,
       "skills": [

@@ -3,9 +3,9 @@
 [`setup/install.sh`](setup/install.sh) wires this repo into Claude Code wherever the skills are copied or symlinked instead of installed as the plugin. It is idempotent: rerun it after pulling changes to it. It:
 
 - Registers the skills' hooks in `settings.json`. Hooks in skill folders only load through the plugin.
-- Imports [`setup/CLAUDE.md`](setup/CLAUDE.md) into the user `CLAUDE.md`. These are rules that skill descriptions alone don't trigger.
+- Imports [`setup/CLAUDE.md`](setup/CLAUDE.md) into `~/.claude/CLAUDE.md` (via `@` import) and syncs it into `~/.codex/AGENTS.md` (inside a fenced block) when Codex is installed. These are rules that skill descriptions alone don't trigger.
 - Writes the subagent roles in [`agents/`](agents/README.md) to `~/.claude/agents`, and to `~/.codex/agents` if Codex is installed.
-- Sets `CLAUDE_CODE_SUBAGENT_MODEL` to the mid-tier model, so subagents without their own model, like the built-in `general-purpose`, don't run on the main model. TODO: Evaluate this choice in future audits
+- Sets `CLAUDE_CODE_SUBAGENT_MODEL` to the mid-tier model, so subagents without their own model (such as built-in `general-purpose`) do not run on the main model.
 - Disables claude.ai-synced plugins (`<name>@synced`) that duplicate a skill here.
 - If GitHub Copilot CLI is installed (`~/.copilot` exists), gives it the same rules, hooks, and subagent roles. Copilot already reads the skills from `~/.agents/skills`:
   - Symlinks `setup/CLAUDE.md` to `~/.copilot/instructions/juraj-skills.instructions.md`.
