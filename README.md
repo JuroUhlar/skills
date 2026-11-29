@@ -108,6 +108,7 @@ Ordered from highest-leverage structural checks down to prose:
 * [`browser-tools`](browser-tools/SKILL.md) picks between the built-in browser, `browse` (as the user, with their logins) and `chrome-devtools`, and holds the Chrome profile ids. Its [hook](browser-tools/hooks/browser-first-use.sh) (Claude Code) reminds Claude to load it on the first browser call in a session.
 * [`reflect`](reflect/SKILL.md) mines the current session for durable lessons and routes each to a skill edit or repo backlog item.
 * [`audit-chat-history`](audit-chat-history/SKILL.md) runs the [`reflect`](reflect/SKILL.md) taxonomy across monthly Claude Code transcripts to track failure points, repo gaps, and skills that don't load or don't work.
+* [`hill-climb`](hill-climb/SKILL.md) runs hypothesis-driven performance optimization with an A/A noise floor, profiling, correctness guards, and holdout verification.
 * [`perf-review`](perf-review/SKILL.md) collects your GitHub, Slack, Jira, and Notion activity for a review period and the year before, and builds an HTML report comparing them, with highlights. Invoke by name.
 
 ### Experimental

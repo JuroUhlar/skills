@@ -29,6 +29,7 @@
         "./explain-diff",
         "./grill-me",
         "./handoff",
+        "./hill-climb",
         "./improve-codebase-architecture",
         "./improve-codebase-docs",
         "./improve-codebase-guardrails",
@@ -241,6 +242,15 @@
       "name": "handoff",
       "description": "Write a self-contained handoff summary and save it to HANDOFF.md for a fresh session or another agent.",
       "source": "./handoff",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "hill-climb",
+      "description": "Use when asked to optimize performance iteratively (\"hill-climb this\", \"make X faster\", \"cut startup time\", \"reduce memory or bundle size\", \"speed up CI\") through repeated measured changes, or when resuming an optimization climb from its notes file.",
+      "source": "./hill-climb",
       "strict": false,
       "skills": [
         "./"
