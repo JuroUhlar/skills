@@ -13,13 +13,13 @@ Write or update a concise PR description that explains why the change exists and
 ## Workflow
 
 1. Check the branch for a PR: `gh pr view --json url,number,title,state,baseRefName,headRefName 2>/dev/null`.
-   - Creating a new PR (for example in [`stage-pr`](../stage-pr/SKILL.md)): pass the body to the create call.
-   - Asked to explain or preview: print the description in chat. Publish only when asked to create or update the PR body.
-   - No PR exists otherwise: stop and offer [`stage-pr`](../stage-pr/SKILL.md). Never commit, push, or create a PR from this skill (committing follows [`commit-rules`](../commit-rules/SKILL.md)).
+   - Explicitly creating a PR (for example in [`stage-pr`](../stage-pr/SKILL.md)): draft the body for the caller's `gh pr create --body-file - <<'EOF'` call.
+   - Asked to explain or preview: print the description in chat without publishing.
+   - No PR exists otherwise: stop and offer [`stage-pr`](../stage-pr/SKILL.md). Do not commit, push, or create a PR unasked (committing follows [`commit-rules`](../commit-rules/SKILL.md)).
 2. Gather only needed context: linked ticket/artifacts, complete PR diff, and enough surrounding code to explain behavior and ownership.
 3. Redact private details in any repo: exclude customer or org names, user emails, support-ticket contents, secrets, and personal data; describe the technical symptom instead. In public repos, also leave out vault or secret names. Slack and Jira links are fine.
 4. Draft the body using the template below. When updating an existing PR, rewrite to the template rather than appending, while preserving author-written sections (notes, screenshots, links); note any section you remove.
-5. Publish with `gh pr edit {number} --body-file - <<'EOF'` (or `--body-file - <<'EOF'` on `gh pr create`) so backticks and `$` in Markdown code blocks are never expanded by the shell, verify the update succeeded, and reply with a short summary and PR link.
+5. Publish to an existing PR with `gh pr edit {number} --body-file - <<'EOF'` (or pass `--body-file - <<'EOF'` to the caller's `gh pr create` when explicitly creating one) so backticks and `$` in Markdown code blocks are never expanded by the shell, verify the update succeeded, and reply with a short summary and PR link.
 
 ## Template
 
@@ -42,13 +42,12 @@ At most 3 lines from verify-with-proof: highest-signal end-to-end check and resu
 Compact structural views (not prose, not a copy of the diff, not a file-by-file changelog).
 ```
 
-## Change outline rules
+## Rules
 
-- Put the ticket link first under **Context**; omit **Context** when there are no links.
 - Fill **Verification** from [`verify-with-proof`](../verify-with-proof/SKILL.md#report) (at most 3 lines).
-- Pick only the views that clarify this PR and order them to tell the clearest story: SQL tables/API contracts, key data structures or types, pseudocode for business logic, shallow file tree (multi-directory changes), React component tree (hooks/state/boundaries), or call/data flow.
-- Prefer `diff` blocks for changes to an existing shape, and full language/`text` blocks when mostly new or clearer without diff markers.
+- Pick only the views that clarify this PR and order them to tell the clearest story: SQL tables or API contracts, key types, pseudocode, shallow file trees, component or call trees, worked-example traces, or Mermaid (`sequenceDiagram`, `stateDiagram-v2`, `erDiagram`, `flowchart`, under ~8 nodes). Load [`references/visual-formats.md`](references/visual-formats.md) for concrete examples.
+- Prefer `diff` blocks for changes to an existing shape (including trees and pseudocode), and full language/`text` blocks when mostly new or clearer without diff markers.
 - GitHub colors `diff` lines by their first character (`-` red, `+` green): start a line with `-` only for real removals; never put `old -> new` on a `-` line.
-- Use a Markdown table for multi-attribute lists such as dependency bumps (`Package | From | To | Why`).
+- Use a Markdown table for decision/truth tables or multi-attribute lists such as dependency bumps (`Package | From | To | Why`).
 - Keep code block lines under ~80 characters so reviewers do not scroll sideways.
 - Write in plain human prose per [`write-well`](../write-well/SKILL.md).
