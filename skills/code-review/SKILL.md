@@ -14,7 +14,11 @@ Find the bugs and design problems that matter most. Report a few solid findings 
 
 ## Setup
 
-1. **Base commit:** use the git ref (branch, tag, or commit) the user gave you. If they did not give one, use the PR's `baseRefName` from `gh pr view --json baseRefName`, or fall back to `main` or `master`. For a branch on `origin`, run `git fetch origin <branch>` and use `origin/<branch>` (not the local branch) as `<base>` so a stale ref does not skew the diff. Confirm `<base>` exists with `git rev-parse`, check that `git diff <base>...HEAD` is non-empty, and read `git log <base>..HEAD --oneline`. Skip lockfiles. For uncommitted changes, use `git diff` and `git diff --staged`.
+1. **Diff range:**
+   - **PR:** pass the requested `<pr>` to every `gh` command. Fetch the PR's base branch from `origin` and diff `origin/<base>...<head>` (the PR's current head commit) in a clean checkout (use a detached worktree if `HEAD` differs or has local edits).
+   - **Branch:** use the ref the user gave you (or `main`/`master`); when it is a branch on `origin`, fetch it and diff `origin/<base>...HEAD`, otherwise diff `<ref>...HEAD`.
+   - **Uncommitted:** diff both `git diff` and `git diff --staged`.
+   - Confirm the diff is non-empty, read the commit log, and skip lockfiles.
 2. **Goal of the change:** write a short summary of what this change is trying to do, using the first source you find in this order:
    - What the user told you.
    - The PR description or linked issue.
@@ -29,8 +33,8 @@ Find the bugs and design problems that matter most. Report a few solid findings 
    - Concurrent code or caching
    - Database writes or migrations
    - Public APIs or performance-sensitive code
-5. **Prior discussion (for PRs):** read the PR description, top-level comments, review summaries, and every inline comment thread, including resolved and outdated threads and their replies. Use `gh pr view --comments`, `gh api --paginate repos/<owner>/<repo>/pulls/<number>/comments`, and the GraphQL `reviewThreads` query for `isResolved` and `isOutdated`. Decisions to leave something for later often live in top-level comments.
-6. **Announce your review mode** before reading the diff, sized from the same diff command(s) with `--stat` (`git diff --stat <base>...HEAD`, or `git diff --stat` plus `git diff --staged --stat` for uncommitted changes):
+5. **Prior discussion (for PRs):** read the PR description, top-level comments, review summaries, and every inline comment thread, including resolved and outdated threads and their replies. Reuse the same `<pr>` identifier with `gh pr view <pr> --comments`, `gh api --paginate repos/<owner>/<repo>/pulls/<number>/comments`, and the GraphQL `reviewThreads` query for `isResolved` and `isOutdated`. Decisions to leave something for later often live in top-level comments.
+6. **Announce your review mode** before reading the diff, sized from the same diff command(s) with `--stat`:
    `Mode: three sub-agents | one sub-agent | direct (<reason>); High-risk areas: <areas or none>`.
 
 ## How to run the review
@@ -44,9 +48,9 @@ Pick the mode based on size, risk, and who wrote the change:
 - BAD: "The diff is mostly tests, so I will review it myself" on a change that touches database writes.
 
 Rules for every sub-agent brief:
-- Pass only what the sub-agent needs: the goal summary, the exact `git diff` command, the commit list, and its review area instructions. Never pass your prior chat history.
+- Pass only what the sub-agent needs: the goal summary, the checkout path when using a detached worktree, the exact `git diff` command, the commit list, the **What makes a good finding** rules, and its review area instructions. Never pass your prior chat history.
 - Sub-agents are read-only. They must not edit files, stage changes, switch branches, or start more sub-agents. If they need to inspect another commit, they should use a separate worktree.
-- Tell each sub-agent to run the diff command itself, read the code that calls or is called by the changed code, follow **What makes a good finding**, and keep its report under 400 words.
+- Tell each sub-agent to run the diff command itself, read the code that calls or is called by the changed code, follow those **What makes a good finding** rules, and keep its report under 400 words.
 
 For PRs, assume CI already ran the tests and linter. Do not run the full test suite or linter unless asked, except for small targeted checks in **Prove it**.
 
