@@ -12,18 +12,18 @@ Write or update a concise PR description that explains why the change exists and
 
 ## Workflow
 
-1. Check the branch for a PR: `gh pr view --json url,number,title,state,baseRefName,headRefName 2>/dev/null`.
+1. Check the branch for a PR: `gh pr view --json url,number,title,state,baseRefName,headRefName,body 2>/dev/null`.
    - Explicitly creating a PR (for example in [`stage-pr`](../stage-pr/SKILL.md)): draft the body for the caller's `gh pr create --body-file - <<'EOF'` call.
    - Asked to explain or preview: print the description in chat without publishing.
    - No PR exists otherwise: stop and offer [`stage-pr`](../stage-pr/SKILL.md). Do not commit, push, or create a PR unasked (committing follows [`commit-rules`](../commit-rules/SKILL.md)).
 2. Gather only needed context: linked ticket/artifacts, complete PR diff, and enough surrounding code to explain behavior and ownership.
 3. Redact private details in any repo: exclude customer or org names, user emails, support-ticket contents, secrets, and personal data; describe the technical symptom instead. In public repos, also leave out vault or secret names. Slack and Jira links are fine.
 4. Draft the body using the template below. When updating an existing PR, rewrite to the template rather than appending, while preserving author-written sections (notes, screenshots, links); note any section you remove.
-5. Publish to an existing PR with `gh pr edit {number} --body-file - <<'EOF'` (or pass `--body-file - <<'EOF'` to the caller's `gh pr create` when explicitly creating one) so backticks and `$` in Markdown code blocks are never expanded by the shell, verify the update succeeded, and reply with a short summary and PR link.
+5. Publish to an existing PR with `gh pr edit {url} --body-file - <<'EOF'` (or pass `--body-file - <<'EOF'` to the caller's `gh pr create` when explicitly creating one) so backticks and `$` in Markdown code blocks are never expanded by the shell, verify the update succeeded, and reply with a short summary and PR link.
 
 ## Template
 
-Keep to these sections only; omit any section that does not apply.
+Keep to these sections (plus any preserved author-written sections, which take precedence); omit any section that does not apply.
 
 ```markdown
 ### Context
