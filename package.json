@@ -6,7 +6,7 @@
   },
   "scripts": {
     "build": "node scripts/skills.ts build",
-    "check": "tsc && tsc -p skills/perf-review && node --test 'skills/perf-review/scripts/*.test.ts' && node scripts/skills.ts check",
+    "check": "tsc && tsc -p skills/perf-review && tsc -p skills/jev && node --test 'skills/perf-review/scripts/*.test.ts' 'skills/jev/scripts/*.test.ts' && node scripts/skills.ts check",
     "eval": "node scripts/skills.ts eval"
   },
   "dependencies": {

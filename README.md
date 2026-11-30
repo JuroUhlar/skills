@@ -109,6 +109,7 @@ Ordered from highest-leverage structural checks down to prose:
 * [`audit-chat-history`](skills/audit-chat-history/SKILL.md) runs the [`reflect`](skills/reflect/SKILL.md) taxonomy across monthly Claude Code transcripts to track failure points, repo gaps, and skills that don't load or don't work.
 * [`hill-climb`](skills/hill-climb/SKILL.md) runs hypothesis-driven performance optimization with an A/A noise floor, profiling, correctness guards, and holdout verification.
 * [`socratic-tutor`](skills/socratic-tutor/SKILL.md) teaches a topic through diagnostic checks, one-question-at-a-time Socratic drills, an ASCII skill map, and spaced review instead of lecturing.
+* [`jev`](skills/jev/SKILL.md) runs TypeSafe's Jev API over large JSONL batches to screen, rank, classify, deduplicate, or triage text and screenshots before the agent reads the shortlist. Asks before calling the API.
 * [`perf-review`](skills/perf-review/SKILL.md) collects your GitHub, Slack, Jira, and Notion activity for a review period and the year before, and builds an HTML report comparing them, with highlights. Invoke by name.
 
 ### Experimental
