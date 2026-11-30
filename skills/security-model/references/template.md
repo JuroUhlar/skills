@@ -20,7 +20,7 @@ Last reviewed: <YYYY-MM-DD, or "draft" until an owner approves> | Applies to: th
 
 ## Component Map
 
-Group by input trust level (for example "Untrusted external input" vs "Internal authenticated callers"). Mark a group `Unresolved` if trust level is not yet confirmed.
+Group by input trust level (for example "Untrusted external input" vs "Internal authenticated callers"). Mark a group Unresolved if trust level is not yet confirmed.
 
 | Path | Purpose | Invariants |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Group by input trust level (for example "Untrusted external input" vs "Internal 
 
 ## Security Invariants
 
-- **INV-1:** <property that must hold>. Enforced by: `symbolOrPath` (or `unknown`). Monitored by: `loggingOrAlertPath` (omit if none).
+- **INV-1:** <property that must hold>. Enforced by: `symbolOrPath` (or unknown). Monitored by: `loggingOrAlertPath` (omit if none).
 - **INV-2:** <property that must hold>. Enforced by: `symbolOrPath`.
 
 Retired: <INV-n, reason> (omit until an ID is retired; never reuse retired IDs)

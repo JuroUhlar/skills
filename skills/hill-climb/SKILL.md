@@ -48,7 +48,7 @@ Then run in strict order:
 1. **Guard first:** run the correctness guard. Reject any broken candidate immediately without measuring.
 2. **Measure cleanly:** use a fast proxy to screen if you have one, then confirm on the real metric (interleaved against the current accepted version for noisy metrics).
 3. **Decide by the numbers:**
-   - **Accept** only when the predicted metric improves past the noise floor (for noisy metrics, statistically meaningful and at least `3%` median gain by default; for deterministic metrics, any verified gain worth the complexity), all guards pass, and the gain pays for the added code complexity. Commit the change alone with before/after numbers in the commit body, then refresh the breakdown because bottlenecks shift.
+   - **Accept** only when the predicted metric improves past the noise floor (for noisy metrics, statistically meaningful and at least `3%` gain on the framed statistic, such as median or p95, by default; for deterministic metrics, any verified gain worth the complexity), all guards pass, and the gain pays for the added code complexity. Commit the change alone with before/after numbers in the commit body, then refresh the breakdown because bottlenecks shift.
    - **Keep as trade** only if the user explicitly approves a regression in another metric; report both numbers together.
    - **Reject** everything else. Log the hypothesis, short summary, and numbers so dead ends are not retried unless a new breakdown argues for them.
 4. **Sanity-check surprises:** if a measured win exceeds its contributor's share in the baseline breakdown, re-measure before trusting it. After two rejections in a row on a noisy metric, re-run the A/A check and re-profile before trying a third candidate.
