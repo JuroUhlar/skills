@@ -22,3 +22,4 @@
 - Secrets from 1Password (`op`): read each one once per session, save it to a `chmod 600` `.env` file in the scratchpad, and read it from there afterwards. Every `op` call may ask me to unlock 1Password. Never print the values.
 - When deciding between design options or planning a non-trivial architecture or refactor change, load `core-principles`.
 - The user writes `/<name>` anywhere in a message and no skill by that name is listed: read `~/.claude/skills/<name>/SKILL.md` and follow it.
+- Never use `ask_user` (or any interactive question form tool). Always ask questions in normal chat messages so the user can reply freely and discuss.
