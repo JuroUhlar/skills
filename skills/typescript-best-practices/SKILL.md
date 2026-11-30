@@ -26,7 +26,7 @@ TypeScript specifics for [Make wrong state unrepresentable](../core-principles/S
 
 ## Schemas before hand-written guards
 
-- Use the repo's runtime schema library (zod, valibot, etc.) and infer the type. When the type comes first, annotate the schema (`const UserSchema: z.ZodType<User> = ...`) so dropped fields fail to compile.
+- Use the repo's runtime schema library (zod, valibot, etc.) and infer the type. When the type comes first, annotate the schema (`const UserSchema: z.ZodType<User> = ...`) so dropped required fields fail to compile; verify optional fields separately (for example with a test or explicit key check), because TypeScript allows a schema that omits optional keys.
 - Use `safeParse` when failure is an expected branch, `parse` when failure is a bug. Do not add a schema dependency for a single guard.
 
 ## Constructing types and small tools

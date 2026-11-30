@@ -46,7 +46,7 @@ See [Pre-factor](../core-principles/SKILL.md#pre-factor) for when to refactor be
 ## The loop
 
 1. **Name the break:** before writing the test, state which production change should make it fail and confirm that change would be a real bug, not an intentional choice. If you cannot name one, redesign the test around an observable behavior.
-2. **Red:** write one test for one behavior against real code and run it. Confirm it fails (not errors on a typo or bad import) because the behavior is missing. If it passes immediately, it is testing existing behavior, so fix the test. For a bug fix, confirm the failure shows the reported symptom.
+2. **Red:** write one test for one behavior against real code and run it. For new behavior or a bug fix, confirm it fails (not errors on a typo or bad import) because the behavior is missing or shows the reported symptom; if it passes immediately, fix the test. When adding characterization tests for existing behavior, confirm the test passes, then use the [mutation check](#before-done-mutation-check) to verify it fails when that behavior breaks.
 3. **Green:** write the minimum production code needed to make the test pass, with no speculative options or features.
    - Never edit a test to fit a wrong implementation, and never weaken an assertion unless the expected behavior genuinely changed.
    - If you wrote production code before its test, delete it and restart from the test instead of keeping it "as reference". Throwaway exploration is fine as long as you discard it.
@@ -76,7 +76,7 @@ Prefer no new test over a bad one (one that mostly tests mocks, encodes implemen
 
 Mock only at external system boundaries (external APIs, time or randomness, and databases or filesystems only when a test database or temp directory is impractical), never internal collaborators.
 
-- **A mock earns no assertions:** assert the real component's behavior, not the mock's presence. If the mock is what you are checking, unmock it or delete the assertion.
+- **Assert the contract, not the mock:** assert the real component's observable behavior, not a stub's hardcoded return value or an internal helper call. Asserting outbound boundary calls (contract-critical arguments and call order) is fine when that call is the component's observable effect.
 - **Mock at the right level:** learn every side effect of the real method first, mock the slow or external call below it, and keep the logic you care about real.
 - **Keep mocks faithful:** assert contract-critical arguments and call order, give each branch (success, error, malformed) its own fixture, and mirror the complete real structure rather than only the fields your test reads.
 - **Keep test helpers out of production classes:** when mock setup grows larger than the test logic, switch to an integration test with real components.
@@ -100,7 +100,7 @@ Line coverage shows what ran, not what is protected. Judge existing tests by wha
 2. Use real mutation testing to find unprotected behavior:
    - Offer to run the ecosystem's mutation testing tool (such as Stryker, `mutmut`, or `cargo-mutants`) scoped to the audited files. Always ask first because mutation runs can be slow.
    - When no mutation tool is available or a full run is too slow, spot-check the highest-risk paths by temporarily introducing a realistic break, running the tests to see if they fail, and reverting.
-   - Surviving mutants prove unprotected behavior; killed mutants prove the tests catch regressions.
+   - Killed mutants prove the tests catch regressions. A surviving mutant proves unprotected behavior only when it changes observable behavior; report equivalent mutants (mutations that preserve behavior) separately instead of recommending tests for them.
 3. Report per feature what is protected, what is unprotected (with the surviving mutation), and which tests to fix or delete. Do not write new tests unless asked.
 
 ## When stuck
