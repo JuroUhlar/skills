@@ -52,8 +52,9 @@ New or changed behavior with unclear requirements, a new interface, or more than
 4. For open-ended UI pieces, explore divergent options with [`prototype-ui`](../prototype-ui/SKILL.md) before committing to one implementation, then stress-test the promoted UI with [`break-ui`](../break-ui/SKILL.md). *(Decision gate)*
 5. Build at the spec's interfaces with [`tdd`](../tdd/SKILL.md), one ticket at a time.
 6. Prove each behavior in the spec with [`verify-with-proof`](../verify-with-proof/SKILL.md).
-7. Review your own diff with [`code-review`](../code-review/SKILL.md).
-8. Finish with [`commit-rules`](../commit-rules/SKILL.md).
+7. Trim dead weight from the full diff with [`simplify-diff`](../simplify-diff/SKILL.md) (skip on small diffs with no pivots).
+8. Review your own diff with [`code-review`](../code-review/SKILL.md).
+9. Finish with [`commit-rules`](../commit-rules/SKILL.md).
 
 ### Refactor
 
@@ -99,4 +100,5 @@ Improve the codebase itself rather than one user-facing behavior. Push fixes as 
 - UI exploration and worst-case layout stress testing: [`prototype-ui`](../prototype-ui/SKILL.md) and [`break-ui`](../break-ui/SKILL.md).
 - Iterative measured performance optimization: [`hill-climb`](../hill-climb/SKILL.md).
 - Opening or updating a PR (only when the user asks): [`stage-pr`](../stage-pr/SKILL.md), [`visual-pr-description`](../visual-pr-description/SKILL.md), and [`pr-comments`](../pr-comments/SKILL.md).
+- Trimming a diff after a pivot or before human review: [`simplify-diff`](../simplify-diff/SKILL.md).
 - Pausing mid-task or wrapping up a session: [`handoff`](../handoff/SKILL.md) to pass state to a new session, or [`reflect`](../reflect/SKILL.md) to capture durable lessons.

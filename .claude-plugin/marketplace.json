@@ -47,6 +47,7 @@
         "./security-advisory",
         "./security-model",
         "./show-me",
+        "./simplify-diff",
         "./snyk-api",
         "./socratic-tutor",
         "./stage-pr",
@@ -410,6 +411,15 @@
       "name": "show-me",
       "description": "Use when the user invokes show-me or asks to see the current topic as a diagram, code-shape sketch, or visual explanation.",
       "source": "./skills/show-me",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "simplify-diff",
+      "description": "Use when asked to simplify a branch diff, PR, or recent changes, trim dead weight after a design pivot, or audit what can be deleted before review or merge. Skip for whole-codebase architecture reviews or bug-hunting reviews.",
+      "source": "./skills/simplify-diff",
       "strict": false,
       "skills": [
         "./"

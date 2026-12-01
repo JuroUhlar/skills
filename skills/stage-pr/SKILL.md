@@ -17,6 +17,7 @@ Before branching or reporting commits as unmerged, check `git diff --stat origin
 
 * [`visual-pr-description`](../visual-pr-description/SKILL.md)
 * [`pr-comments`](../pr-comments/SKILL.md)
+* [`simplify-diff`](../simplify-diff/SKILL.md)
 
 ## Limits
 
@@ -70,4 +71,4 @@ gh api graphql -f id="$(gh pr view {n} --json id -q .id)" -f query='mutation($id
   requestReviewsByLogin(input: {pullRequestId: $id, botLogins: ["copilot-pull-request-reviewer"], union: true}) { clientMutationId } }'
 ```
 
-When done, report the PR URL after a fresh read shows green CI and a Copilot approval of the current head.
+When done, report the PR URL after a fresh read shows green CI and a Copilot approval of the current head. If the branch went through a design pivot or heavy multi-round churn in draft, offer a final pass with [`simplify-diff`](../simplify-diff/SKILL.md) before handing it over for human review.

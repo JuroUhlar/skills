@@ -14,7 +14,9 @@ Do not run a new interview here. Synthesize only what this conversation and the 
 
 ## Interface first
 
-Sketch the public interfaces you will test at before writing the spec. Prefer existing interfaces and prefer the highest practical interface (ideally one). Confirm those interfaces with the user, then write the spec.
+Sketch the public interfaces you will test at before writing the spec. Prefer existing interfaces and prefer the highest practical interface (ideally one).
+
+Before finalizing the spec, check [Simplify by constraint or removal](../core-principles/SKILL.md#simplify-by-constraint-or-removal) and call out any small constraint or dropped requirement that cuts most of the complexity. Confirm those interfaces with the user, then write the spec.
 
 ## Spec sections
 

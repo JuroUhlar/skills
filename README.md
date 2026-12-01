@@ -52,9 +52,10 @@ Local checkout (Claude Code, Codex, GitHub Copilot CLI, opencode): clone this re
 5. Verify it works
    1. [`verify-with-proof`](skills/verify-with-proof/SKILL.md)
 6. Self-review
-   1. [`code-review`](skills/code-review/SKILL.md)
-   2. [`tdd`](skills/tdd/SKILL.md) (test audit)
-   3. Apply [`core-principles`](skills/core-principles/SKILL.md)
+   1. [`simplify-diff`](skills/simplify-diff/SKILL.md)
+   2. [`code-review`](skills/code-review/SKILL.md)
+   3. [`tdd`](skills/tdd/SKILL.md) (test audit)
+   4. Apply [`core-principles`](skills/core-principles/SKILL.md)
 7. Human review
    1. [`visual-pr-description`](skills/visual-pr-description/SKILL.md) ships a [PR-create hook](skills/visual-pr-description/hooks/pr-create-reminder.sh) (Claude Code plugin only) that reminds Claude to write a new PR's body with this skill, and warns when the repo is public.
       * [`show-me`](skills/show-me/SKILL.md)
