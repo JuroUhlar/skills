@@ -33,7 +33,7 @@ Keep to these sections (plus any preserved author-written sections, which take p
 One sentence: the problem this PR solves and what becomes possible once it ships.
 
 ### Things to note
-- 1 to 3 reviewer warnings, migrations, constraints, deliberate omissions, or surprising decisions (write `- None.` when none apply).
+- 1 to 3 scannable reviewer notes (warnings, migrations, constraints, deliberate omissions, or surprising decisions). Write `- None.` when none apply.
 
 ### Verification
 At most 3 lines from verify-with-proof: highest-signal end-to-end check and result (no raw logs, omit routine CI lint/unit checks, name what was not verified). Omit if nothing ran.
@@ -45,6 +45,7 @@ Compact structural views (not prose, not a copy of the diff, not a file-by-file 
 ## Rules
 
 - Fill **Verification** from [`verify-with-proof`](../verify-with-proof/SKILL.md#report) (at most 3 lines).
+- Keep each bullet in **Things to note** and **Verification** to one short sentence. When a note covers multiple points, use a bold topic lead-in with 2 to 3 nested bullets instead of a multi-sentence paragraph.
 - Pick only the views that clarify this PR and order them to tell the clearest story: SQL tables or API contracts, key types, pseudocode, shallow file trees, component or call trees, worked-example traces, or Mermaid (`sequenceDiagram`, `stateDiagram-v2`, `erDiagram`, `flowchart`, under ~8 nodes). Load [`references/visual-formats.md`](references/visual-formats.md) for concrete examples.
 - Prefer `diff` blocks for changes to an existing shape (including trees and pseudocode), and full language/`text` blocks when mostly new or clearer without diff markers.
 - GitHub colors `diff` lines by their first character (`-` red, `+` green): start a line with `-` only for real removals; never put `old -> new` on a `-` line.
