@@ -1,9 +1,9 @@
 // Collect one person's Notion pages and comments in a period, through Notion's hosted MCP server.
 //
-//   node collect-notion.ts [--token TOKEN_FILE] --from YYYY-MM-DD --to YYYY-MM-DD --out FILE
+//   node collect-notion.ts [--token TOKEN_FILE] --from YYYY-MM-DD --to YYYY-MM-DD --out FILE [--user EMAIL_OR_ID]
 //
 // TOKEN_FILE comes from notion-login.ts; it defaults to NOTION_TOKEN_FILE from the environment or .env.local. The public Notion API sees only pages shared with an integration;
-// the MCP server acts as the signed-in user, so it sees what they see. Read-only: calls only search, self, and comments.
+// the MCP server acts as the signed-in user, so it sees what they see. Read-only: calls only search, self/users, and comments.
 // - pages_created / pages_edited: workspace search filtered to the user, one month at a time.
 // - comments: the user's comments in the period, on those pages. Comments on other pages are missed.
 import { closeSync, openSync, readFileSync, rmSync } from "node:fs";
@@ -13,7 +13,7 @@ import { NOTION_MCP, requestToken, saveToken } from "./notion-login.ts";
 import { notionToken, timestamp, type Day, type NotionFile, type NotionToken, type Period, type Timestamp } from "./records.ts";
 import { array, boolean, isObject, nullable, object, parse, string, withDefault, type Infer } from "./schema.ts";
 
-const USAGE = "usage: collect-notion.ts [--token TOKEN_FILE] --from YYYY-MM-DD --to YYYY-MM-DD --out FILE";
+const USAGE = "usage: collect-notion.ts [--token TOKEN_FILE] --from YYYY-MM-DD --to YYYY-MM-DD --out FILE [--user EMAIL_OR_ID]";
 const PAGE_SIZE = 50;
 
 const REFRESH_MARGIN_MS = 5 * 60_000;
@@ -139,14 +139,70 @@ const privatePagesResult = object({
 const teamsResult = object({
   joinedTeams: withDefault(array(object({ id: string, in_trash: withDefault(boolean, () => false) })), () => []),
 });
+const notionUser = object({
+  id: string,
+  type: withDefault(string, () => "person"),
+  name: withDefault(string, () => ""),
+  email: withDefault(string, () => ""),
+});
+export type NotionUser = Infer<typeof notionUser>;
+const usersResult = object({
+  results: withDefault(array(notionUser), () => []),
+  has_more: withDefault(boolean, () => false),
+  next_cursor: withDefault(nullable(string), () => null),
+});
 type Page = NotionFile["pages_created"][number];
 
 const toPage = (h: Infer<typeof searchHit>): Page => ({ id: h.id, title: h.title, url: h.url, type: h.type, last_edited: h.timestamp, path: h.path });
+
+const NOTION_UUID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
 
 /** Normalize a Notion UUID or page URL to its lowercase 32-hex ID. */
 export function normNotionId(idOrUrl: string): string {
   const m = /[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}/i.exec(idOrUrl);
   return (m ? m[0] : idOrUrl).replaceAll("-", "").toLowerCase();
+}
+
+/** Match a Notion workspace person by user UUID, email, or name. */
+export function matchNotionUser(users: readonly NotionUser[], query: string): { match: NotionUser } | { error: string } {
+  const q = query.trim().toLowerCase();
+  if (!q) return { error: "empty Notion --user value" };
+  const qNorm = NOTION_UUID.test(q) ? normNotionId(q) : null;
+  const people = users.filter((u) => u.type === "person");
+  for (const pred of [
+    (u: NotionUser) => qNorm !== null && normNotionId(u.id) === qNorm,
+    (u: NotionUser) => u.email.toLowerCase() === q,
+    (u: NotionUser) => u.name.toLowerCase() === q,
+  ]) {
+    const hits = people.filter(pred);
+    if (hits.length === 1 && hits[0]) return { match: hits[0] };
+    if (hits.length > 1) return { error: `ambiguous Notion --user "${query}": ${hits.map((u) => `${u.name} <${u.email || u.id}>`).join(", ")}` };
+  }
+  if (people.length === 1 && people[0]) return { match: people[0] };
+  if (people.length > 1) return { error: `ambiguous Notion --user "${query}": ${people.map((u) => `${u.name} <${u.email || u.id}>`).join(", ")}` };
+  return { error: `Notion user "${query}" not found. Pass an email address, name, or user UUID.` };
+}
+
+async function resolveNotionUser(mcp: Mcp, query: string): Promise<NotionUser> {
+  const trimmed = query.trim();
+  const found: NotionUser[] = [];
+  if (NOTION_UUID.test(trimmed)) {
+    const res = parse(usersResult, JSON.parse(await mcp.call("notion-get-users", { user_id: trimmed })), "notion user");
+    found.push(...res.results);
+  } else {
+    let cursor: string | null = null;
+    for (;;) {
+      const args: Record<string, unknown> = { query: trimmed, page_size: 100 };
+      if (cursor) args.start_cursor = cursor;
+      const res = parse(usersResult, JSON.parse(await mcp.call("notion-get-users", args)), "notion users");
+      found.push(...res.results);
+      if (!res.has_more || !res.next_cursor) break;
+      cursor = res.next_cursor;
+    }
+  }
+  const res = matchNotionUser(found, trimmed);
+  if ("error" in res) fatal(res.error);
+  return res.match;
 }
 
 /** True when a page sits in the user's Private sidebar or personal Home, not in a teamspace or shared tree. */
@@ -188,10 +244,10 @@ async function joinedTeamIds(mcp: Mcp): Promise<string[]> {
 }
 
 /** All pages matching one filter kind in a period; a full page of results is split in half, since search caps results. */
-async function searchRange(mcp: Mcp, kind: "created" | "edited", p: Period, warnings: string[], teamspaceIds?: readonly string[]): Promise<Page[]> {
+async function searchRange(mcp: Mcp, kind: "created" | "edited", p: Period, warnings: string[], userId: string, teamspaceIds?: readonly string[]): Promise<Page[]> {
   const filters: Record<string, unknown> = kind === "created"
-    ? { created_by_user_ids: ["me"], created_date_range: { start_date: p.from, end_date: p.to } }
-    : { edited_by_user_ids: ["me"], last_edited_date_range: { start_date: p.from, end_date: p.to } };
+    ? { created_by_user_ids: [userId], created_date_range: { start_date: p.from, end_date: p.to } }
+    : { edited_by_user_ids: [userId], last_edited_date_range: { start_date: p.from, end_date: p.to } };
   if (teamspaceIds?.length) filters.teamspace_ids = teamspaceIds;
   const text = await mcp.call("notion-search", { query: "", filters, sort: kind === "created" ? "created" : "last_edited", page_size: PAGE_SIZE, max_highlight_length: 0 });
   const hits = parse(searchResult, JSON.parse(text), `notion search ${kind} ${p.from}`).results;
@@ -201,16 +257,17 @@ async function searchRange(mcp: Mcp, kind: "created" | "edited", p: Period, warn
   }
   const days = (Date.parse(`${p.to}T00:00:00Z`) - Date.parse(`${p.from}T00:00:00Z`)) / 86_400_000;
   const mid: Day = addDays(p.from, Math.floor(days / 2));
-  return [...await searchRange(mcp, kind, { from: p.from, to: mid }, warnings, teamspaceIds), ...await searchRange(mcp, kind, { from: addDays(mid, 1), to: p.to }, warnings, teamspaceIds)];
+  return [...await searchRange(mcp, kind, { from: p.from, to: mid }, warnings, userId, teamspaceIds), ...await searchRange(mcp, kind, { from: addDays(mid, 1), to: p.to }, warnings, userId, teamspaceIds)];
 }
 
-async function searchAll(mcp: Mcp, kind: "created" | "edited", period: Period, warnings: string[], teamspaceIds?: readonly string[]): Promise<Page[]> {
+async function searchAll(mcp: Mcp, kind: "created" | "edited", period: Period, warnings: string[], userId: string, teamspaceIds?: readonly string[]): Promise<Page[]> {
   const byId = new Map<string, Page>();
-  for (const month of monthChunks(period)) for (const page of await searchRange(mcp, kind, month, warnings, teamspaceIds)) byId.set(page.id, page);
+  for (const month of monthChunks(period)) for (const page of await searchRange(mcp, kind, month, warnings, userId, teamspaceIds)) byId.set(page.id, page);
   return [...byId.values()];
 }
 
-// Comments: the tool returns <discussion> and <comment> tags; the user's own comments carry by-you="true".
+// Comments: the tool returns <discussion> and <comment> tags; self comments carry by-you="true",
+// and every comment carries user-url="user://<uuid>/<email>" so another user's comments can be matched by UUID.
 
 const attr = (tag: string, name: string): string | null => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? null;
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " " };
@@ -221,7 +278,7 @@ type Comment = NotionFile["comments"][number];
 type DiscussionComment = NotionFile["discussions"][string][number];
 type Discussion = { id: string; resolved: boolean; nextCursor: string | null; comments: { at: Timestamp; byYou: boolean; text: string }[] };
 
-export function parseDiscussions(text: string): { discussions: Discussion[]; omitted: number } {
+export function parseDiscussions(text: string, targetUserId?: string): { discussions: Discussion[]; omitted: number } {
   const body = (() => {
     try {
       const j: unknown = JSON.parse(text);
@@ -230,11 +287,17 @@ export function parseDiscussions(text: string): { discussions: Discussion[]; omi
       return text;
     }
   })();
+  const targetNorm = targetUserId ? normNotionId(targetUserId) : null;
   const discussions: Discussion[] = [];
   for (const [, open = "", inner = ""] of body.matchAll(/(<discussion\s[^>]*>)([\s\S]*?)<\/discussion>/g)) {
     const comments = [...inner.matchAll(/(<comment\s[^>]*>)([\s\S]*?)<\/comment>/g)].flatMap(([, tag = "", html = ""]) => {
       const at = attr(tag, "datetime");
-      return at === null ? [] : [{ at: parse(timestamp, at, "comment datetime"), byYou: attr(tag, "by-you") === "true", text: htmlToText(html) }];
+      if (at === null) return [];
+      const userUrl = attr(tag, "user-url");
+      const byTarget = targetNorm !== null
+        ? userUrl !== null && normNotionId(userUrl) === targetNorm
+        : attr(tag, "by-you") === "true";
+      return [{ at: parse(timestamp, at, "comment datetime"), byYou: byTarget, text: htmlToText(html) }];
     });
     discussions.push({ id: decode(attr(open, "id") ?? ""), resolved: attr(open, "resolved") === "true", nextCursor: decode(attr(open, "next-cursor") ?? "") || null, comments });
   }
@@ -243,14 +306,14 @@ export function parseDiscussions(text: string): { discussions: Discussion[]; omi
   return { discussions, omitted: Math.max(0, omitted) };
 }
 
-async function commentsOn(mcp: Mcp, page: Page, period: Period, warnings: string[], discussions: Record<string, DiscussionComment[]>): Promise<Comment[]> {
-  const first = parseDiscussions(await mcp.call("notion-get-comments", { page_id: page.id, include_resolved: true }));
+async function commentsOn(mcp: Mcp, page: Page, period: Period, warnings: string[], discussions: Record<string, DiscussionComment[]>, targetUserId?: string): Promise<Comment[]> {
+  const first = parseDiscussions(await mcp.call("notion-get-comments", { page_id: page.id, include_resolved: true }), targetUserId);
   if (first.omitted) warnings.push(`${first.omitted} discussions on "${page.title}" were not shown`);
   const out: Comment[] = [];
   for (const d of first.discussions) {
     const all = [...d.comments];
     for (let cursor = d.nextCursor; cursor; ) {
-      const more = parseDiscussions(await mcp.call("notion-get-comments", { page_id: page.id, discussion_id: d.id, cursor, include_resolved: true })).discussions[0];
+      const more = parseDiscussions(await mcp.call("notion-get-comments", { page_id: page.id, discussion_id: d.id, cursor, include_resolved: true }), targetUserId).discussions[0];
       all.push(...(more?.comments ?? []));
       cursor = more?.nextCursor ?? null;
     }
@@ -264,7 +327,7 @@ async function commentsOn(mcp: Mcp, page: Page, period: Period, warnings: string
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { token: { type: "string" }, from: { type: "string" }, to: { type: "string" }, out: { type: "string" } } });
+  const { values } = parseArgs({ options: { token: { type: "string" }, from: { type: "string" }, to: { type: "string" }, out: { type: "string" }, user: { type: "string" } } });
   const { out, ...period } = periodArgs(values, USAGE);
   const tokenPath = values.token ?? process.env.NOTION_TOKEN_FILE;
   if (!tokenPath) fatal(`${USAGE}\nOr set NOTION_TOKEN_FILE. Get a token with notion-login.ts.`);
@@ -273,18 +336,21 @@ async function main() {
   await mcp.connect();
 
   const self = parse(object({ user: object({ name: string }) }), JSON.parse(await mcp.call("notion-get-self", {})), "notion self");
-  const user = self.user.name;
-  log(`signed in to Notion as ${user}`);
+  const target = values.user ? await resolveNotionUser(mcp, values.user) : null;
+  const user = target ? (target.name || target.email || target.id) : self.user.name;
+  const searchUserId = target ? target.id : "me";
+  const commentUserId = target?.id;
+  log(`signed in to Notion as ${self.user.name}${target ? `; collecting Notion for ${user} (${target.id})` : ""}`);
   const warnings: string[] = [];
   const [{ ids: privateIds, titles: privateTitles }, teams] = await Promise.all([listPrivateRoots(mcp), joinedTeamIds(mcp)]);
   const teamIds = new Set<string>();
   if (teams.length) {
-    for (const p of [...await searchAll(mcp, "created", period, warnings, teams), ...await searchAll(mcp, "edited", period, warnings, teams)]) {
+    for (const p of [...await searchAll(mcp, "created", period, warnings, searchUserId, teams), ...await searchAll(mcp, "edited", period, warnings, searchUserId, teams)]) {
       teamIds.add(normNotionId(p.id));
     }
   }
-  const rawCreated = await searchAll(mcp, "created", period, warnings);
-  const rawEdited = await searchAll(mcp, "edited", period, warnings);
+  const rawCreated = await searchAll(mcp, "created", period, warnings, searchUserId);
+  const rawEdited = await searchAll(mcp, "edited", period, warnings, searchUserId);
   const skippedIds = new Set<string>();
   const keep = (p: Page) => {
     if (!isPrivatePage(p, privateIds, privateTitles, teamIds)) return true;
@@ -298,13 +364,15 @@ async function main() {
   const pages = new Map([...pagesCreated, ...pagesEdited].map((p) => [p.id, p]));
   const comments: Comment[] = [];
   const discussions: Record<string, DiscussionComment[]> = {};
-  for (const page of pages.values()) comments.push(...await commentsOn(mcp, page, period, warnings, discussions));
+  for (const page of pages.values()) comments.push(...await commentsOn(mcp, page, period, warnings, discussions, commentUserId));
   comments.sort((a, b) => a.at.localeCompare(b.at));
 
   const file: NotionFile = {
     source: "notion", user, period, collected_at: now(),
     method: [
-      "Script through Notion's hosted MCP server, acting as the user.",
+      target
+        ? `Script through Notion's hosted MCP server, searching pages visible to ${self.user.name} filtered to ${user}.`
+        : "Script through Notion's hosted MCP server, acting as the user.",
       "Private pages and personal Home views are excluded; only teamspace and shared pages are kept.",
       "Page timestamps are last-edited times; the search filter guarantees the created or edited range.",
       "Comments are only those on teamspace or shared pages the user created or edited in the period.",

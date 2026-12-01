@@ -8,12 +8,12 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { reactionGroup, build, githubMetrics, jiraMetrics, monthly, notionMetrics, render, reviewStart, histogram, mergeRepos, summarizeScores } from "./build-report.ts";
 import { toRecord } from "./collect-github.ts";
-import { startedAt, toTicket } from "./collect-jira.ts";
-import { htmlToText, isPrivatePage, normNotionId, parseDiscussions } from "./collect-notion.ts";
+import { jqlUser, matchJiraUser, startedAt, toTicket } from "./collect-jira.ts";
+import { htmlToText, isPrivatePage, matchNotionUser, normNotionId, parseDiscussions } from "./collect-notion.ts";
 import { loadItems, prFacts, readCriteria, readScores, renderItem, standouts } from "./items.ts";
 import { threadError } from "./collect-slack-threads.ts";
 import { combine, questions } from "./score-jev.ts";
-import { channelKind, threadOf } from "./collect-slack.ts";
+import { channelKind, matchSlackUser, threadOf } from "./collect-slack.ts";
 import { automatedReason, cleanBodyChars, globToRegExp, inPeriod, isBot, isIgnoredDiffFile, isLockfile, median, monthChunks, percentile, prDiff, utcDay, weekdayHoursBetween } from "./common.ts";
 import { batchTexts, pickItems } from "./prepare-batches.ts";
 import { saveToken } from "./notion-login.ts";
@@ -193,6 +193,31 @@ describe("notion comments", () => {
     assert.deepEqual(discussions[0]?.comments.map((c) => [c.byYou, c.text]), [[false, "Theirs"], [true, "Mine & bold\nnext"]]);
     assert.equal(discussions[0]?.nextCursor, "c1");
     assert.equal(discussions[0]?.resolved, true);
+  });
+  it("matches another user's Notion comments by user-url when targetUserId is given", () => {
+    const body = `<discussions total-count="1" shown-count="1">
+<discussion id="d1" resolved="false">
+<comment user-url="user://1f9d872b-594c-8184-8fde-000265131b0b/dan@acme.com" datetime="2026-03-01T10:00:00.000Z">Dan's note</comment>
+<comment user-url="user://829a1ce6-388b-434b-b870-f2fc08dde657/me@acme.com" datetime="2026-03-01T11:00:00.000Z" by-you="true">My reply</comment>
+</discussion></discussions>`;
+    const { discussions } = parseDiscussions(body, "1f9d872b594c81848fde000265131b0b");
+    assert.deepEqual(discussions[0]?.comments.map((c) => [c.byYou, c.text]), [[true, "Dan's note"], [false, "My reply"]]);
+  });
+  it("matches Notion users by UUID, email, or name, ignoring bots and rejecting ambiguity", () => {
+    const users = [
+      { id: "1f9d872b-594c-8184-8fde-000265131b0b", type: "person", name: "Dan McNulty", email: "dan@acme.com" },
+      { id: "22222222-2222-2222-2222-222222222222", type: "person", name: "Dan Pavlov", email: "dp@acme.com" },
+      { id: "33333333-3333-3333-3333-333333333333", type: "bot", name: "Dan", email: "" },
+    ];
+    assert.deepEqual(matchNotionUser(users, "dan@acme.com"), { match: users[0] });
+    assert.deepEqual(matchNotionUser(users, "1f9d872b594c81848fde000265131b0b"), { match: users[0] });
+    assert.deepEqual(matchNotionUser([users[0]!, users[2]!], "Dan"), { match: users[0] });
+    const amb = matchNotionUser(users, "Dan");
+    assert.ok("error" in amb);
+    assert.match(amb.error, /ambiguous/);
+    const none = matchNotionUser([], "nobody");
+    assert.ok("error" in none);
+    assert.match(none.error, /not found/);
   });
   it("keeps typographic quotes as Notion stores them", () => {
     assert.equal(htmlToText("it’s &quot;ok&quot;"), "it’s \"ok\"");
@@ -449,6 +474,23 @@ describe("slack", () => {
     assert.equal(threadOf("https://x.slack.com/archives/C1/p1"), null);
     assert.equal(threadOf("not a url"), null);
   });
+  it("matches Slack users by @handle, ID, or name and prefers active over deleted", () => {
+    const members = [
+      { id: "U1", name: "dan", real_name: "Dan Old", deleted: true, profile: { display_name: "Dan", email: "" } },
+      { id: "U2", name: "dan", real_name: "Dan McNulty", deleted: false, profile: { display_name: "Dan M", email: "dan@acme.com" } },
+      { id: "U3", name: "ilya.t", real_name: "Ilya T", deleted: false, profile: { display_name: "Ilya", email: "ilya@acme.com" } },
+      { id: "U4", name: "ilya.p", real_name: "Ilya P", deleted: false, profile: { display_name: "Ilya", email: "ilyap@acme.com" } },
+    ];
+    assert.deepEqual(matchSlackUser(members, "@dan"), { match: { user_id: "U2", user: "dan" } });
+    assert.deepEqual(matchSlackUser(members, "u3"), { match: { user_id: "U3", user: "ilya.t" } });
+    assert.deepEqual(matchSlackUser(members, "dan@acme.com"), { match: { user_id: "U2", user: "dan" } });
+    const amb = matchSlackUser(members, "Ilya");
+    assert.ok("error" in amb);
+    assert.match(amb.error, /ambiguous/);
+    const none = matchSlackUser(members, "ghost");
+    assert.ok("error" in none);
+    assert.match(none.error, /not found/);
+  });
 });
 
 describe("jira", () => {
@@ -456,14 +498,14 @@ describe("jira", () => {
     key, summary: "s", type: "Task", status: "Done", project: "A", priority: null, parent: null,
     created: t("2026-01-01T00:00:00.000+0000"), started: started === null ? null : t(started), resolved: t(resolved), resolution, url: "u" });
   it("leaves won't-do, duplicate, and out-of-period tickets out of implemented", () => {
-    const j = jiraMetrics({ source: "jira", site: "x", period: YEAR, collected_at: t("2026-12-31T00:00:00Z"),
+    const j = jiraMetrics({ source: "jira", user: null, site: "x", period: YEAR, collected_at: t("2026-12-31T00:00:00Z"),
       implemented: [ticket("A-1", "Done"), ticket("A-2", "Won't Do"), ticket("A-3", "Duplicate"), ticket("A-4", null), ticket("A-5", "Done", "2027-01-01T01:00:00.000+0000")], reported: [] });
     assert.equal(j.metrics.tickets_implemented, 2);
     assert.equal(j.caveats.length, 2); // won't-do dropped, unknown resolution
   });
   it("measures weekday days from first In Progress to done, counting tickets that never started as 2 hours", () => {
     // 2026-02-02 is Monday; 2026-02-07..08 is a weekend.
-    const j = jiraMetrics({ source: "jira", site: "x", period: YEAR, collected_at: t("2026-12-31T00:00:00Z"),
+    const j = jiraMetrics({ source: "jira", user: null, site: "x", period: YEAR, collected_at: t("2026-12-31T00:00:00Z"),
       implemented: [
         ticket("A-1", "Done", "2026-02-04T12:00:00.000+0000", "2026-02-02T00:00:00.000+0000"), // 2.5 weekdays
         ticket("A-2", "Done", "2026-02-09T00:00:00.000+0000", "2026-02-06T00:00:00.000+0000"), // Fri -> Mon = 1 weekday
@@ -474,7 +516,7 @@ describe("jira", () => {
     assert.match(j.caveats.join(), /1 of 4 .* 2 hours/);
   });
   it("counts reported tickets resolved by others within the period, excluding won't-do and self-implemented", () => {
-    const j = jiraMetrics({ source: "jira", site: "x", period: YEAR, collected_at: t("2026-12-31T00:00:00Z"),
+    const j = jiraMetrics({ source: "jira", user: null, site: "x", period: YEAR, collected_at: t("2026-12-31T00:00:00Z"),
       implemented: [ticket("A-1", "Done")],
       reported: [
         ticket("A-1", "Done"), // implemented by user
@@ -484,6 +526,23 @@ describe("jira", () => {
       ] });
     assert.equal(j.metrics.tickets_reported, 4);
     assert.equal(j.metrics.tickets_reported_resolved_by_others, 1);
+  });
+  it("formats JQL users and matches Jira users by email, name, or accountId", () => {
+    assert.equal(jqlUser(null), "currentUser()");
+    assert.equal(jqlUser("712020:abc-123"), '"712020:abc-123"');
+    const users = [
+      { accountId: "712020:1", displayName: "Ilya Taratukhin", emailAddress: "ilya.t@acme.com", accountType: "atlassian", active: true },
+      { accountId: "712020:2", displayName: "Ilya Penyaev", emailAddress: "ilya.p@acme.com", accountType: "atlassian", active: true },
+      { accountId: "712020:3", displayName: "Automation", emailAddress: "", accountType: "app", active: true },
+    ];
+    assert.deepEqual(matchJiraUser(users, "ilya.t@acme.com"), { match: users[0] });
+    assert.deepEqual(matchJiraUser([users[0]!, users[2]!], "Ilya"), { match: users[0] });
+    const amb = matchJiraUser(users, "Ilya");
+    assert.ok("error" in amb);
+    assert.match(amb.error, /ambiguous/);
+    const none = matchJiraUser([users[2]!], "Automation");
+    assert.ok("error" in none);
+    assert.match(none.error, /not found/);
   });
   it("starts the clock at the first move into an In Progress status", () => {
     const h = (at: string, to: string) => ({ created: t(at), items: [{ field: "status", to }] });

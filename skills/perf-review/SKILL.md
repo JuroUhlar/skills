@@ -14,7 +14,7 @@ Collection and analysis are separate steps. Collectors write raw local files, an
 
 Ask once, in one message, and wait:
 
-- Person: default the user. Their GitHub login, if not the `gh` account.
+- Person: default the user. For someone else (peer or upward review), pass `--user` to each collector: GitHub login, Slack `@handle` or user ID, Jira email or account ID, Notion email or user UUID.
 - Period: default the calendar year to date. Comparison: the same dates one year earlier, so both periods have equal length.
 - GitHub org. Activity outside it is ignored.
 - Sources to skip, if any.
@@ -26,9 +26,9 @@ Run the scripts for both periods in parallel, into `DIR/current/` and `DIR/previ
 
 ```sh
 node scripts/collect-github.ts --org ORG --from FROM --to TO --out DIR/current/github.json [--user LOGIN]
-SLACK_USER_TOKEN=... node scripts/collect-slack.ts --from FROM --to TO --out DIR/current/slack.json
-JIRA_SITE=... JIRA_EMAIL=... JIRA_API_TOKEN=... node scripts/collect-jira.ts --from FROM --to TO --out DIR/current/jira.json
-node scripts/collect-notion.ts --from FROM --to TO --out DIR/current/notion.json
+SLACK_USER_TOKEN=... node scripts/collect-slack.ts --from FROM --to TO --out DIR/current/slack.json [--user HANDLE_OR_ID]
+JIRA_SITE=... JIRA_EMAIL=... JIRA_API_TOKEN=... node scripts/collect-jira.ts --from FROM --to TO --out DIR/current/jira.json [--user EMAIL_OR_ID]
+node scripts/collect-notion.ts --from FROM --to TO --out DIR/current/notion.json [--user EMAIL_OR_ID]
 ```
 
 Keys go in the skill's gitignored `.env.local` (`JIRA_SITE`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `TYPESAFE_API_KEY`, `NOTION_TOKEN_FILE`, optionally `SLACK_USER_TOKEN`). `NOTION_TOKEN_FILE=.notion-token.json` keeps the token in the skill folder, also gitignored. Every script loads it; variables set in the shell win.

@@ -257,6 +257,7 @@ export type Ticket = Infer<typeof ticket>;
 
 export const jiraFile = object({
   source: literal("jira"),
+  user: withDefault(nullable(string), () => null),
   site: string,
   period,
   collected_at: timestamp,
