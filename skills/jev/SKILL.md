@@ -21,16 +21,16 @@ Skip Jev when direct reading, `grep`, or a script can answer the question:
 - Under ~30 short items, read them directly.
 - Never ask Jev to count, do arithmetic, compare dates, or generate text. Compute counts, dates, and filters in code first and pass only clean fields in `state`.
 
-## Ask before calling the API
+## Privacy and approval
 
-Always ask the user for approval before making live requests to `api.typesafe.ai`. Run `--dry-run` first and include these facts in your confirmation message:
-- What data will be sent (flag internal or private sources such as Slack, Jira, Notion, or Productboard).
-- Item count, question names and types, and the estimated cost from `--dry-run`.
-- That `TYPESAFE_API_KEY` will be used.
+`api.typesafe.ai` is a third-party API, so protect private and customer data before every live call:
+- Put PII, customer names, emails, subscription IDs, URLs, and source metadata in `meta` (which the script never sends) and redact customer-identifying details from `state`.
+- Ask the user for approval before sending unredacted internal, private, or customer data, naming the source and what could leak.
+- Skip asking for permission on routine cost or runtime once data is redacted or public. Validate every batch with `--dry-run` first, and ask only if the estimated bill is unusually high (for example, over `$1`).
 
 ## Workflow
 
-1. **Prepare `items.jsonl`** in a temporary folder outside the repo (for example `/tmp/jev-<task>/items.jsonl`). Write one JSON object per line with `id`, `state`, and optional `meta` (links, titles, timestamps copied to results but never sent to Jev) and optional `assets` for images:
+1. **Prepare `items.jsonl`** in a temporary folder outside the repo (for example `/tmp/jev-<task>/items.jsonl`). Write one JSON object per line with `id`, `state`, and optional `meta` (links, titles, timestamps, and customer names copied to results but never sent to Jev) and optional `assets` for images:
    ```json
    {"id":"INTER-123","state":{"title":"SSO login loops","body":"..."},"meta":{"url":"https://..."}}
    ```
@@ -39,7 +39,7 @@ Always ask the user for approval before making live requests to `api.typesafe.ai
    {"id":"shot-1","state":{"screenshot":"img_1"},"assets":{"img_1":{"type":"image","path":"/tmp/shot-1.png"}}}
    ```
 2. **Write `questions.json`** mapping your question IDs to Jev questions. Bundle all questions that share the same item state into one file so Jev reads each item once.
-3. **Validate and estimate cost with `--dry-run`**:
+3. **Validate with `--dry-run`**:
    ```sh
    node ~/.agents/skills/jev/scripts/jev-batch.ts \
      --items /tmp/jev-task/items.jsonl \
@@ -47,9 +47,9 @@ Always ask the user for approval before making live requests to `api.typesafe.ai
      --out /tmp/jev-task/results.jsonl \
      --dry-run
    ```
-4. **Ask the user for approval** using the `--dry-run` output.
-5. **Run a 5 to 10 item pilot first** with `--limit 10` (plus `--sort <qid>` to inspect top hits). Read individual answers against the raw items to verify the questions match your intent. If you change `questions.json`, delete `results.jsonl` before rerunning; otherwise the script resumes and skips completed IDs.
-6. **Run the full batch** by dropping `--limit`. Inspect the shortlist with `--summarize --out results.jsonl --sort <qid> --min <threshold> --top 25`, then read the top raw items yourself before drawing conclusions.
+   Check the [Privacy and approval](#privacy-and-approval) rule before continuing to live calls.
+4. **Run a 5 to 10 item pilot first** with `--limit 10` (plus `--sort <qid>` to inspect top hits). Read individual answers against the raw items to verify the questions match your intent. If you change `questions.json`, delete `results.jsonl` before rerunning; otherwise the script resumes and skips completed IDs.
+5. **Run the full batch** by dropping `--limit`. Inspect the shortlist with `--summarize --out results.jsonl --sort <qid> --min <threshold> --top 25`, then read the top raw items yourself before drawing conclusions.
 
 ## Question types
 
