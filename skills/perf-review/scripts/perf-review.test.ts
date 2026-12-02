@@ -736,12 +736,14 @@ describe("files and report", () => {
   it("builds from files, flags period mismatches, and escapes markup in data", () => {
     const base = dir();
     write(join(base, "current", "github.json"), gh([merged({ title: "</script><!--<script>alert(1)</script>" })]));
-    write(join(base, "current", "jira.json"), { source: "jira", site: "x", period: { from: "2026-01-01", to: "2026-06-30" }, collected_at: "2026-07-01T00:00:00Z", implemented: [], reported: [] });
+    write(join(base, "current", "jira.json"), { source: "jira", user: "Ada Lovelace", site: "x", period: { from: "2026-01-01", to: "2026-06-30" }, collected_at: "2026-07-01T00:00:00Z", implemented: [], reported: [] });
     const report = build(base);
+    assert.equal(report.person, "Ada Lovelace");
     assert.equal(report.sources.github?.current?.metrics.merged_prs, 1);
     assert.ok(report.missing.includes("previous/github.json"));
     assert.ok(report.caveats.some((c) => c.includes("current/jira.json covers")));
     const html = render(report);
+    assert.match(html, /<title>Ada Lovelace · Performance review data points 2026<\/title>/);
     const start = html.indexOf("const {m} = ");
     assert.notEqual(start, -1);
     const data = html.slice(start, html.indexOf("\n", start));

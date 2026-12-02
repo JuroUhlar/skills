@@ -51,7 +51,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&
 const fmt = (v, unit) => v == null ? '–' : unit === '%' ? `${v.toFixed(1)}%` : (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(1));
 const cur = m.periods.current || {}, prev = m.periods.previous || {};
 const app = document.getElementById('app');
-app.append($(`<h1>Performance review data points</h1><p class="sub">${esc(cur.from)} to ${esc(cur.to)}, compared with ${esc(prev.from || 'n/a')} to ${esc(prev.to || 'n/a')}${m.github_org ? ` · GitHub org ${esc(m.github_org)}` : ''}</p><p class="disclaimer"><strong>Raw data, not a performance evaluation.</strong> These figures come from automated scripts and miss context that scripts cannot retrieve, including code quality, problem difficulty, meetings, DMs, mentoring, and business outcomes. Do not use them on their own to judge performance.</p>`));
+const heading = m.person ? `${esc(m.person)} · Performance review data points` : 'Performance review data points';
+app.append($(`<h1>${heading}</h1><p class="sub">${esc(cur.from)} to ${esc(cur.to)}, compared with ${esc(prev.from || 'n/a')} to ${esc(prev.to || 'n/a')}${m.github_org ? ` · GitHub org ${esc(m.github_org)}` : ''}</p><p class="disclaimer"><strong>Raw data, not a performance evaluation.</strong> These figures come from automated scripts and miss context that scripts cannot retrieve, including code quality, problem difficulty, meetings, DMs, mentoring, and business outcomes. Do not use them on their own to judge performance.</p>`));
 if (m.missing.length) app.append($(`<p class="warn">Not collected: ${m.missing.map(esc).join(', ')}</p>`));
 if (m.caveats.length) app.append($(`<details><summary>Data notes (${m.caveats.length})</summary><ul class="warn">${m.caveats.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>`));
 

@@ -444,6 +444,7 @@ export function metricInfo(): Record<MetricKey, MetricInfo> {
 type Which = "current" | "previous";
 type Source = "github" | "slack" | "jira" | "notion";
 export type Report = {
+  person: string | null;
   periods: Partial<Record<Which, Period>>;
   sources: Partial<Record<Source, Partial<Record<Which, SourceMetrics>>>>;
   missing: string[];
@@ -496,7 +497,8 @@ export type BuildOptions = { bots?: ReadonlySet<string>; sameRepo?: ReadonlyMap<
 export function build(dir: string, options: BuildOptions = {}): Report {
   const { bots, sameRepo, ignoreFiles } = loadReviewConfig(dir, options);
   const ignoreRes = ignoreFiles.map(globToRegExp);
-  const report: Report = { periods: {}, sources: {}, missing: [], caveats: [], github_org: null, highlights: [], info: {}, source_info: {}, scores: null };
+  const report: Report = { person: null, periods: {}, sources: {}, missing: [], caveats: [], github_org: null, highlights: [], info: {}, source_info: {}, scores: null };
+  const names: Partial<Record<"jira" | "notion" | "slackDisplay" | "github" | "slack", string>> = {};
   for (const which of ["current", "previous"] as const) {
     const loaded = [
       ["github", readJson(join(dir, which, "github.json"), githubFile)],
@@ -517,9 +519,21 @@ export function build(dir: string, options: BuildOptions = {}): Report {
       const m = data.source === "slack" ? slackMetrics(data, threads) : metricsFor(data.source === "github" ? mergeRepos(data, sameRepo) : data, bots, ignoreRes);
       (report.sources[src] ??= {})[which] = m;
       report.caveats.push(...(which === "current" ? m.caveats : m.caveats.map((c) => `Previous period: ${c}`)));
-      if (data.source === "github" && which === "current") report.github_org = data.org;
+      if (data.source === "github") {
+        if (which === "current") report.github_org = data.org;
+        names.github ??= data.user;
+      } else if (data.source === "jira" && data.user) {
+        names.jira ??= data.user;
+      } else if (data.source === "notion" && data.user) {
+        names.notion ??= data.user;
+      } else if (data.source === "slack") {
+        const display = slackNames(threads).get(data.user_id);
+        if (display) names.slackDisplay ??= display;
+        names.slack ??= data.user;
+      }
     }
   }
+  report.person = names.jira ?? names.notion ?? names.slackDisplay ?? names.github ?? names.slack ?? null;
   report.info = metricInfo();
   const notes = sourceInfo(report.github_org, bots, sameRepo, ignoreFiles);
   for (const src of Object.keys(report.sources) as Source[]) report.source_info[src] = notes[src];
@@ -549,7 +563,8 @@ export function render(report: Report): string {
   const template = readFileSync(new URL("./report-template.html", import.meta.url), "utf8");
   // Escape every "<" so no data (e.g. "</script>" or "<!--") can end or alter the script block.
   const data = JSON.stringify({ m: report }).replaceAll("<", "\\u003c");
-  const title = `Performance review data points ${report.periods.current?.from.slice(0, 4) ?? ""}`.trim();
+  const base = `Performance review data points ${report.periods.current?.from.slice(0, 4) ?? ""}`.trim();
+  const title = report.person ? `${report.person} · ${base}` : base;
   return template.replace("__TITLE__", title.replace(/[<&]/g, "")).replace("__DATA__", () => data);
 }
 
