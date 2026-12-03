@@ -15,11 +15,8 @@ A site that blocks `curl` (e.g., npmjs.com returns 403 or an empty page): open i
 
 ## Chrome profiles for `browse`
 
-Pass the id as `browser` when opening a tab:
-
-- `chrome-0a-9c-58-f4-41-10`: work profile (default when no `browser` is given)
-- `chrome-0a-9c-58-f4-41-10-2`: personal profile
+Call `browse-status` to see connected browser IDs instead of guessing or hardcoding one. The browser marked `default: true` is the work profile (used automatically when you omit `browser`); pass another connected ID only when targeting a different profile such as personal.
 
 ## Delegating
 
-Browser work goes to a subagent that reports back only the result. A subagent's `handoff()` shows only in Chrome, never in chat. Before delegating work behind a login, check for the login wall and tell the user in chat what they'll need to do.
+Hand tool-heavy browser work (screenshots, page snapshots, multi-step UI flows, or long logs) to a subagent that reports back only the result. A quick cookie-backed API fetch in `browse-execute` can stay in the main thread. A subagent's `handoff()` shows only in Chrome, never in chat. Before delegating work behind a login, check for the login wall and tell the user in chat what they'll need to do.
