@@ -41,7 +41,7 @@ Test through the public **interface**, where callers observe behavior without re
   - BAD: a unit test for a thin route handler whose route an end-to-end test already covers.
   - GOOD: a table of inputs and outputs for the filter function that handler calls.
 
-See [Pre-factor](../core-principles/SKILL.md#pre-factor) for when to refactor before adding a test.
+Make the change easy, then make the easy change: when coupling blocks clean testing, pin existing behavior with characterization tests or an executable baseline first, land the [pre-factor](../core-principles/SKILL.md#pre-factor) in its own commit, then add the new feature's tests and code.
 
 ## The loop
 
@@ -49,7 +49,7 @@ See [Pre-factor](../core-principles/SKILL.md#pre-factor) for when to refactor be
 2. **Red:** write one test for one behavior against real code and run it. For new behavior or a bug fix, confirm it fails (not errors on a typo or bad import) because the behavior is missing or shows the reported symptom; if it passes immediately, fix the test. When adding characterization tests for existing behavior, confirm the test passes, then use the [mutation check](#before-done-mutation-check) to verify it fails when that behavior breaks.
 3. **Green:** write the minimum production code needed to make the test pass, with no speculative options or features.
    - Never edit a test to fit a wrong implementation, and never weaken an assertion unless the expected behavior genuinely changed.
-   - If you wrote production code before its test, delete it and restart from the test instead of keeping it "as reference". Throwaway exploration is fine as long as you discard it.
+   - If you wrote new production code before its test, delete it and restart from the test instead of keeping it "as reference". Throwaway exploration is fine as long as you discard it.
 4. **Refactor:** once the test is green, clean up any duplication, naming, or shape issues this cycle introduced without adding behavior. Keep tests green after each change, and skip this step if nothing needs cleanup.
 5. **Check:** run the targeted test, then run the project's full test suite before calling the work done. Report every failure by name, including ones you did not cause.
 6. **Repeat in vertical slices:** build one interface, one test, and one implementation at a time so each cycle informs the next.

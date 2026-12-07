@@ -16,7 +16,7 @@ python3 -I scripts/condense.py ~/.claude/audits/<date>
 
 - Writes one file per session, `stats.json`, and `batches/*.txt` (one per sub-agent). Sessions in this skills repo go to `meta`, scheduled and headless runs to `automated`.
 - Reads only sessions since the previous audit (the newest earlier folder in `~/.claude/audits/`). `change` in `stats.json` holds the delta in model-chosen skill loads and tool failures since then, which shows whether earlier fixes worked.
-- `skill_loads` splits loads into model-chosen and user-typed. A skill the user always types is one its description fails to trigger. `never_loaded` lists skills with no loads at all.
+- `skill_loads` splits loads into model-chosen and user-typed. For auto-triggered skills (without `disable-model-invocation: true`), one the user always types has a description that fails to trigger. `never_loaded` lists skills with no loads at all.
 - `models` totals runs, turns, and tokens per model, for main sessions and per sub-agent type. `models.json` has one row per run with its job. Tokens include cached reads, so they show volume, not cost.
 - `tool_errors` lists tools, MCP servers, and Bash programs with real failures, worst first. `classes` splits errors:
   - `denied`: the user rejected the call.

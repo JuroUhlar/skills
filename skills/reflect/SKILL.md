@@ -37,7 +37,7 @@ Causes:
 ## Process
 
 1. Read the whole active conversation and list candidate findings using the rules above.
-2. Read each target skill's `SKILL.md` first and drop anything it already states clearly.
+2. Read each target skill's `SKILL.md` first: drop proposed additions it already states clearly, or reclassify the incident as `not-loaded` or `ignored`.
 3. Present in chat:
    - **Accepted**: problem, cause tag, proposed edit, and target skill.
    - **Rejected**: candidate and a one-line reason.
