@@ -103,6 +103,7 @@ Ordered from highest-leverage structural checks down to prose:
 ### Tools
 
 * [`edit-notion-page`](skills/edit-notion-page/SKILL.md)
+* [`jira-acli`](skills/jira-acli/SKILL.md) formats Jira work item descriptions as Atlassian Document Format (ADF) JSON when using `acli`.
 * [`reframe`](skills/reframe/SKILL.md) upgrades a rough or shallow prompt before running it: maps expert terms and neighboring fields, names practitioner methods, raw source material, and external checks, and rewrites the prompt for [`pmode`](skills/pmode/SKILL.md). Invoke by name.
 * [`council`](skills/council/SKILL.md) asks the other frontier models (Opus, Sol, Neon; `hard` mode: Fable, Astra, Neon, Grok) via Claude and GitHub Copilot, not Codex, for independent second opinions and reports where they agree and differ. Invoke by name.
 * [`browser-tools`](skills/browser-tools/SKILL.md) picks between the built-in browser, `browse` (as the user, with their logins) and `chrome-devtools`, and holds the Chrome profile ids. Its [hook](skills/browser-tools/hooks/browser-first-use.sh) (Claude Code) reminds Claude to load it on the first browser call in a session.

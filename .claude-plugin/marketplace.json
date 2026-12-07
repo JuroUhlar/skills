@@ -37,6 +37,7 @@
         "./improve-codebase-docs",
         "./improve-codebase-guardrails",
         "./jev",
+        "./jira-acli",
         "./orchestrator",
         "./perf-review",
         "./pmode",
@@ -321,6 +322,15 @@
       "name": "jev",
       "description": "Use when filtering, ranking, classifying, deduplicating, or screening a large batch of items (roughly 30 or more Slack threads, Jira tickets, Notion pages, feedback notes, issues, docs, or screenshots), or when the user asks to use Jev. Skip for small sets where direct reading or grep is enough.",
       "source": "./skills/jev",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "jira-acli",
+      "description": "Use when creating or editing Jira work items with acli, especially when writing formatted descriptions.",
+      "source": "./skills/jira-acli",
       "strict": false,
       "skills": [
         "./"
