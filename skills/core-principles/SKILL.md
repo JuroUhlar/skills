@@ -135,7 +135,7 @@ In a behavior-preserving refactor or port, old behavior is the spec, bugs includ
 
 ### Migrate callers, then delete
 
-Migrate every caller and delete the old internal API (and tests that only protected it) in the same change. No "for now" compatibility layer unless external consumers depend on it. In a planned multi-step migration, declare upfront where breakage is allowed and converge on the target instead of adding throwaway shims.
+Migrate every caller and delete the old internal API (and tests that only protected it) in the same change. No "for now" compatibility layer unless external consumers depend on it. For published libraries or SDKs, check whether a backward-compatible deprecation avoids a major bump before proposing a breaking public API change. In a planned multi-step migration, declare upfront where breakage is allowed and converge on the target instead of adding throwaway shims.
 
 ## Performance and numbers
 

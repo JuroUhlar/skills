@@ -13,6 +13,8 @@ If the work has a ticket (in the branch name, like `INTER-1234-feat-...`, or in 
 
 Before branching or reporting commits as unmerged, check `git diff --stat origin/main..HEAD` (or `gh pr list --head <branch> --state merged`): a squash-merged branch still shows commits in `git log origin/main..HEAD` even when its diff against base is empty.
 
+In changesets repos, check existing unreleased `.changeset/*.md` files before adding one so related changes merge into one entry and each changeset covers one topic. For security fixes shipped directly in a public PR, phrase changesets and PR titles as neutral API/validation updates rather than describing vulnerability mechanics.
+
 ## Related skills 
 
 * [`visual-pr-description`](../visual-pr-description/SKILL.md)
