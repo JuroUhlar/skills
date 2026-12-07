@@ -39,8 +39,9 @@ Something is broken, failing, or slow, and the goal is to ship a fix.
 
 1. Run [`diagnose-bug`](../diagnose-bug/SKILL.md) through its fix phase, writing the regression test per [`tdd`](../tdd/SKILL.md).
 2. Run [`verify-with-proof`](../verify-with-proof/SKILL.md) to prove the symptom is gone on the running build.
-3. Run [`code-review`](../code-review/SKILL.md) on your own diff.
-4. Finish with [`commit-rules`](../commit-rules/SKILL.md).
+3. Trim dead weight from the full diff with [`simplify-diff`](../simplify-diff/SKILL.md) (skip on tiny single-file diffs).
+4. Run [`code-review`](../code-review/SKILL.md) on your own diff.
+5. Finish with [`commit-rules`](../commit-rules/SKILL.md).
 
 ### Feature
 
@@ -52,7 +53,7 @@ New or changed behavior with unclear requirements, a new interface, or more than
 4. For open-ended UI pieces, explore divergent options with [`prototype-ui`](../prototype-ui/SKILL.md) before committing to one implementation, then stress-test the promoted UI with [`break-ui`](../break-ui/SKILL.md). *(Decision gate)*
 5. Build at the spec's interfaces with [`tdd`](../tdd/SKILL.md), one ticket at a time.
 6. Prove each behavior in the spec with [`verify-with-proof`](../verify-with-proof/SKILL.md).
-7. Trim dead weight from the full diff with [`simplify-diff`](../simplify-diff/SKILL.md) (skip on small diffs with no pivots).
+7. Trim dead weight from the full diff with [`simplify-diff`](../simplify-diff/SKILL.md) (skip on tiny single-file diffs).
 8. Review your own diff with [`code-review`](../code-review/SKILL.md).
 9. Finish with [`commit-rules`](../commit-rules/SKILL.md).
 
@@ -64,8 +65,9 @@ Restructure existing code without changing external behavior.
 2. Plan the target structure with [`core-principles`](../core-principles/SKILL.md) and [`improve-codebase-architecture`](../improve-codebase-architecture/SKILL.md). *(Decision gate for large restructures)*
 3. Refactor in small green steps so each commit stays working.
 4. Prove behavior is unchanged with [`verify-with-proof`](../verify-with-proof/SKILL.md).
-5. Review your own diff with [`code-review`](../code-review/SKILL.md).
-6. Finish with [`commit-rules`](../commit-rules/SKILL.md).
+5. Trim dead weight from the full diff with [`simplify-diff`](../simplify-diff/SKILL.md) (skip on tiny single-file diffs).
+6. Review your own diff with [`code-review`](../code-review/SKILL.md).
+7. Finish with [`commit-rules`](../commit-rules/SKILL.md).
 
 ### Design doc or RFC
 

@@ -51,4 +51,5 @@ Compact structural views (not prose, not a copy of the diff, not a file-by-file 
 - GitHub colors `diff` lines by their first character (`-` red, `+` green): start a line with `-` only for real removals; never put `old -> new` on a `-` line.
 - Use a Markdown table for decision/truth tables or multi-attribute lists such as dependency bumps (`Package | From | To | Why`).
 - Keep code block lines under ~80 characters so reviewers do not scroll sideways.
+- `#<number>` links to the GitHub issue or PR in that repo, careful about accidentally linking something unrelated.
 - Write in plain human prose per [`write-well`](../write-well/SKILL.md).

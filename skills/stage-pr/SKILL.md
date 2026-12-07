@@ -7,7 +7,7 @@ description: >-
 
 # Make a PR reviewable
 
-Open a PR in a draft state, with its body written by [`visual-pr-description`](../visual-pr-description/SKILL.md). Keep iterating until CI is green and the requested Copilot review approves. Leave the PR in draft.
+Before opening a PR, run [`simplify-diff`](../simplify-diff/SKILL.md) on the branch diff unless it already ran or the diff is a tiny single-file change. Then open the PR in a draft state, with its body written by [`visual-pr-description`](../visual-pr-description/SKILL.md). Keep iterating until CI is green and the requested Copilot review approves. Leave the PR in draft.
 
 If the work has a ticket (in the branch name, like `INTER-1234-feat-...`, or in the conversation), start the title with `<KEY>: ` and link the ticket in the body. No ticket: ask once whether to link an existing one, create one, or open without.
 
