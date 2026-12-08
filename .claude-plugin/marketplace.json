@@ -43,6 +43,7 @@
         "./pmode",
         "./pr-comments",
         "./prototype-ui",
+        "./record-browser-video",
         "./reflect",
         "./reframe",
         "./security-advisory",
@@ -376,6 +377,15 @@
       "name": "prototype-ui",
       "description": "Use when building or exploring a UI component or view where comparing several distinct visual or interaction options beats guessing one upfront, such as \"prototype a toast\", \"show me a few options for the pricing card\", or \"try different layouts for X\".",
       "source": "./skills/prototype-ui",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "record-browser-video",
+      "description": "Use when asked to record a browser demo, walkthrough, or bug reproduction video, especially across multiple tabs or browsers.",
+      "source": "./skills/record-browser-video",
       "strict": false,
       "skills": [
         "./"
