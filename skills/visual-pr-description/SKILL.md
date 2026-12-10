@@ -18,12 +18,13 @@ Write or update a concise PR description that explains why the change exists and
    - No PR exists otherwise: stop and offer [`stage-pr`](../stage-pr/SKILL.md). Do not commit, push, or create a PR unasked (committing follows [`commit-rules`](../commit-rules/SKILL.md)).
 2. Gather only needed context: linked ticket/artifacts, complete PR diff, and enough surrounding code to explain behavior and ownership.
 3. Redact private details in any repo: exclude customer or org names, user emails, support-ticket contents, secrets, and personal data; describe the technical symptom instead. In public repos, also leave out vault or secret names. Slack and Jira links are fine.
-4. Draft the body using the template below. When updating an existing PR, rewrite to the template rather than appending, while preserving author-written sections (notes, screenshots, links); note any section you remove.
+4. Draft the body using the repo's PR template if present, or the fallback template below. When updating an existing PR, rewrite to that template rather than appending, while preserving author-written sections (notes, screenshots, links); note any section you remove.
 5. Publish to an existing PR with `gh pr edit {url} --body-file - <<'EOF'` (or pass `--body-file - <<'EOF'` to the caller's `gh pr create` when explicitly creating one) so backticks and `$` in Markdown code blocks are never expanded by the shell, verify the update succeeded, and reply with a short summary and PR link.
 
 ## Template
 
-Keep to these sections (plus any preserved author-written sections, which take precedence); omit any section that does not apply.
+- **Repo template (default):** check for a GitHub PR template in `.github/pull_request_template.md` (or uppercase), `.github/PULL_REQUEST_TEMPLATE/`, `PULL_REQUEST_TEMPLATE.md`, or `docs/`. If multiple templates exist, pick the one matching the PR. Follow its sections and checklists, remove untouched HTML comment placeholders, and place the visual change outline in its summary or changes section (or add `### Change outline` when none fits).
+- **Fallback template:** when the repo has no PR template, keep to the sections below (plus any preserved author-written sections, which take precedence) and omit any section that does not apply.
 
 ```markdown
 ### Context

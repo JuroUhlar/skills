@@ -14,7 +14,7 @@ else
   repo=$(jq -r '[.tool_input.owner, .tool_input.repo] | select(all) | join("/")' <<<"$input")
 fi
 
-text="Writing a PR body: use the visual-pr-description skill and its template. Describe the end state, not earlier attempts. If you skipped that, finish this call, then rewrite the body following the skill."
+text="Writing a PR body: use the visual-pr-description skill (follow the repo's PR template if present, otherwise the skill's fallback template). Describe the end state, not earlier attempts. If you skipped that, finish this call, then rewrite the body following the skill."
 cwd=$(jq -r '.cwd // "."' <<<"$input")
 visibility=$(cd "$cwd" 2>/dev/null && perl -e 'alarm 3; exec @ARGV' gh repo view ${repo:+"$repo"} --json visibility -q .visibility 2>/dev/null)
 [[ "$visibility" == PUBLIC ]] && text+=" This repo is public: keep internal IDs, emails, vault or secret names, and private links (Slack, internal docs) out of the body."
