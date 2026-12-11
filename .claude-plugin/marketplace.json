@@ -53,6 +53,7 @@
         "./snyk-api",
         "./socratic-tutor",
         "./stage-pr",
+        "./t3-unsettle",
         "./tdd",
         "./to-spec",
         "./to-tickets",
@@ -467,6 +468,15 @@
       "name": "stage-pr",
       "description": "Open a draft pull request for current work or branch. Iterate until CI is green and Copilot review approves. Use when the user asks to open, create, or stage a PR, or make a PR reviewable or ready for review.",
       "source": "./skills/stage-pr",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "t3-unsettle",
+      "description": "Use when asked to watch a pull request or Slack thread and unsettle a T3 Code thread when new comments or replies arrive.",
+      "source": "./skills/t3-unsettle",
       "strict": false,
       "skills": [
         "./"
