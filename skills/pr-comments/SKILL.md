@@ -48,10 +48,14 @@ Leave skipped or disputed threads open. Bots: say why in the reply. Humans: tell
 
 Create comments in a pending review. Never submit (omit `event`). The user posts via Files changed → Finish your review.
 
+- Stage only comments worth the author's time: drop speculative guards and tests for trivial wiring even if they appeared in the review report.
+- Re-fetch the live `headRefOid` and check commits pushed since the review before staging.
+
 ### One pending review
 
 - One pending review per user per PR. Reuse yours if it exists, else create one.
 - Add comments to it with GraphQL `addPullRequestReviewThread`, using the review's `node_id` (`PRR_...`), not numeric `id`.
+- Before editing or deleting staged comments, re-query the pending review's live comment `node_id`s (the user may have edited or deleted some in the UI) and delete with GraphQL `deletePullRequestReviewComment`.
 - Confirm `state: PENDING` and stop.
 
 ### Staging traps

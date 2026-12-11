@@ -129,7 +129,7 @@ As the lead reviewer, you hold context the sub-agents do not (constraints, earli
 
 - **Check whether this should be built at all:** if concrete evidence shows the repo or platform already solves the problem, a core assumption is false, or a small constraint removes the need for the change, put that at the top under **Summary** and **Open questions** instead of burying it in line comments.
 - **Verify before reporting:** try to prove every P0 and P1 finding before keeping it (see [Prove it](#prove-it)), and re-trace P2 and P3 findings in the code.
-- **Cut noise:** always keep real security and correctness bugs, even when they are awkward to raise. Drop patterns that already match the rest of the repo and issues in untouched code.
+- **Cut noise:** always keep real security and correctness bugs, even when they are awkward to raise. Drop patterns that already match the rest of the repo, issues in untouched code, tests for trivial UI or glue wiring, and speculative guards unless you trace actual downstream impact.
 - **Merge duplicates:** combine overlapping findings across review areas into one item at the highest severity, framed around production impact if it is a real bug, and tag every area that caught it (for example `[production, intent]`). If more than about 5 blocking findings remain, filter harder so only true blockers stay.
 
 ### Stay inside the change's goal
