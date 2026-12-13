@@ -14,6 +14,7 @@
       "source": "./skills",
       "strict": false,
       "skills": [
+        "./animate",
         "./audit-chat-history",
         "./break-ui",
         "./browser-tools",
@@ -25,6 +26,7 @@
         "./create-verification-skill",
         "./diagnose-bug",
         "./edit-notion-page",
+        "./emil-design-eng",
         "./exp-comment-audit",
         "./exp-formal-verification",
         "./exp-fuzz",
@@ -38,6 +40,8 @@
         "./improve-codebase-guardrails",
         "./jev",
         "./jira-acli",
+        "./learn-taste",
+        "./mobile-native",
         "./orchestrator",
         "./perf-review",
         "./pmode",
@@ -46,6 +50,7 @@
         "./record-browser-video",
         "./reflect",
         "./reframe",
+        "./review-animations",
         "./security-advisory",
         "./security-model",
         "./show-me",
@@ -60,6 +65,7 @@
         "./typescript-best-practices",
         "./verify-with-proof",
         "./visual-pr-description",
+        "./web-design-guidelines",
         "./write-agent-skill",
         "./write-well"
       ],
@@ -121,6 +127,15 @@
           }
         ]
       }
+    },
+    {
+      "name": "animate",
+      "description": "Use when asked to animate something, add motion, make a component feel alive, or build a transition. For critiquing existing motion use review-animations.",
+      "source": "./skills/animate",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
     },
     {
       "name": "audit-chat-history",
@@ -216,6 +231,15 @@
       "name": "edit-notion-page",
       "description": "Use when creating, editing, or rewriting a Notion page through the Notion MCP (notion-update-page, update_content, replace_content).",
       "source": "./skills/edit-notion-page",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "emil-design-eng",
+      "description": "Use when building or reviewing a UI component's interactions and polish (press and hover states, popover origin, tooltip timing, transitions vs keyframes, clip-path techniques, drag details), or when asked to make an interface feel more polished.",
+      "source": "./skills/emil-design-eng",
       "strict": false,
       "skills": [
         "./"
@@ -339,6 +363,24 @@
       ]
     },
     {
+      "name": "learn-taste",
+      "description": "Use when the user invokes learn-taste, or asks to record their design corrections or taste as rules in DESIGN.md, a project skill, or a lint check.",
+      "source": "./skills/learn-taste",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "mobile-native",
+      "description": "Use when a web app is being built for or reviewed on mobile, when something \"works in Chrome but feels wrong on my phone\", or when building or fixing a PWA, bottom sheet, carousel, full-screen layout, or touch interaction (sticky hover, tap flash, 100vh bug, inputs that zoom, safe areas).",
+      "source": "./skills/mobile-native",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
       "name": "orchestrator",
       "description": "Load this first, before reading files or spawning agents, when the user asks you to work autonomously while they are away (\"I'm going to bed\", \"keep working on your own\"), coordinate parallel subagents across independent tasks, or resume after context compaction.",
       "source": "./skills/orchestrator",
@@ -405,6 +447,15 @@
       "name": "reframe",
       "description": "Upgrade a rough or shallow prompt before running it by naming expert terms, neighboring fields, practitioner methods, raw sources, and external checks.",
       "source": "./skills/reframe",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "review-animations",
+      "description": "Use when the user invokes review-animations or asks to review animation and motion code in a diff, component, or screen against a high craft bar. Default to flagging; approval is earned.",
+      "source": "./skills/review-animations",
       "strict": false,
       "skills": [
         "./"
@@ -531,6 +582,15 @@
       "name": "visual-pr-description",
       "description": "Create or update a GitHub pull request description with a compact visual change outline. Use when writing or updating the description of the user's own PR.",
       "source": "./skills/visual-pr-description",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "web-design-guidelines",
+      "description": "Use when asked to \"review my UI\", \"check accessibility\", \"audit design\", \"review UX\", or check UI code against web interface best practices.",
+      "source": "./skills/web-design-guidelines",
       "strict": false,
       "skills": [
         "./"

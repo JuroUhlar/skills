@@ -67,6 +67,12 @@ Local checkout (Claude Code, Codex, GitHub Copilot CLI, opencode): clone this re
 
 * [`prototype-ui`](skills/prototype-ui/SKILL.md) builds 3 to 5 divergent working versions of a UI piece behind an instant visual picker, then promotes the chosen direction and removes the prototype files.
 * [`break-ui`](skills/break-ui/SKILL.md) stress-tests a UI component or screen with realistic, schema-backed worst-case data and reports breaks before fixing.
+* [`emil-design-eng`](skills/emil-design-eng/SKILL.md) applies Emil Kowalski's design-engineering rules for UI polish: press and hover states, popover origin, tooltip timing, easing and duration choices, and drag details.
+* [`animate`](skills/animate/SKILL.md) builds an animation from scratch, deciding first whether it should animate at all, then tool, properties, curve, duration, interruption, and exit, using the recipes in its `RECIPES.md`.
+* [`review-animations`](skills/review-animations/SKILL.md) reviews motion code against a strict craft bar and gives a Block or Approve verdict with a Before / After / Why table. Invoke by name.
+* [`mobile-native`](skills/mobile-native/SKILL.md) fixes the platform details that make a web app feel like a website on a phone, such as sticky hover, tap flashes, `100vh`, inputs that zoom, and safe areas.
+* [`learn-taste`](skills/learn-taste/SKILL.md) turns the user's design corrections from a session into written rules, with their reasons, in `DESIGN.md`, a project skill, or a lint check. Invoke by name.
+* [`web-design-guidelines`](skills/web-design-guidelines/SKILL.md) reviews UI code against Vercel's Web Interface Guidelines (accessibility, focus, forms, animation, typography, touch) and reports findings as `file:line`.
 
 ### Architecting, gardening
 
@@ -156,6 +162,8 @@ It bundles the public skills into a temporary plugin and runs `claude plugin eva
 * [poteto pstack](https://github.com/cursor/plugins/tree/main/pstack)
 * [Obra superpowers](https://github.com/obra/superpowers)
 * [humanlayer/skills](https://github.com/humanlayer/skills)
+* [emilkowalski/skills](https://github.com/emilkowalski/skills) (MIT)
+* [vercel-labs/agent-skills web-design-guidelines](https://github.com/vercel-labs/agent-skills/tree/main/skills/web-design-guidelines) (MIT)
 
 ## License
 
