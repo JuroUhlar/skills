@@ -54,7 +54,7 @@
         "./security-advisory",
         "./security-model",
         "./show-me",
-        "./simplify-diff",
+        "./simplify-code",
         "./snyk-api",
         "./socratic-tutor",
         "./stage-pr",
@@ -489,9 +489,9 @@
       ]
     },
     {
-      "name": "simplify-diff",
-      "description": "Use when asked to simplify a branch diff, PR, or recent changes, trim dead weight after a design pivot, or audit what can be deleted before review or merge. Skip for whole-codebase architecture reviews or bug-hunting reviews.",
-      "source": "./skills/simplify-diff",
+      "name": "simplify-code",
+      "description": "Use when asked to simplify a branch diff, PR, file, or subsystem, trim dead weight after a design pivot, or delete unnecessary code before review or merge. Skip for multi-step module refactors, whole-codebase architecture reviews, or bug-hunting reviews.",
+      "source": "./skills/simplify-code",
       "strict": false,
       "skills": [
         "./"

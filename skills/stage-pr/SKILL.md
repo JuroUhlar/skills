@@ -7,7 +7,7 @@ description: >-
 
 # Make a PR reviewable
 
-Before opening a PR, run [`simplify-diff`](../simplify-diff/SKILL.md) on the branch diff unless it already ran or the diff is a tiny single-file change. Then open the PR in a draft state, with its body written by [`visual-pr-description`](../visual-pr-description/SKILL.md). Keep iterating until CI is green and the requested Copilot review approves. Leave the PR in draft.
+Before opening a PR, run [`simplify-code`](../simplify-code/SKILL.md) on the branch diff unless it already ran or the diff is a tiny single-file change. Then open the PR in a draft state, with its body written by [`visual-pr-description`](../visual-pr-description/SKILL.md). Keep iterating until CI is green and the requested Copilot review approves. Leave the PR in draft.
 
 If the work has a ticket (in the branch name, like `INTER-1234-feat-...`, or in the conversation), start the title with `<KEY>: ` and link the ticket in the body. No ticket: ask once whether to link an existing one, create one, or open without.
 
@@ -19,7 +19,7 @@ In changesets repos, check existing unreleased `.changeset/*.md` files before ad
 
 * [`visual-pr-description`](../visual-pr-description/SKILL.md)
 * [`pr-comments`](../pr-comments/SKILL.md)
-* [`simplify-diff`](../simplify-diff/SKILL.md)
+* [`simplify-code`](../simplify-code/SKILL.md)
 
 ## Limits
 
@@ -73,4 +73,4 @@ gh api graphql -f id="$(gh pr view {n} --json id -q .id)" -f query='mutation($id
   requestReviewsByLogin(input: {pullRequestId: $id, botLogins: ["copilot-pull-request-reviewer"], union: true}) { clientMutationId } }'
 ```
 
-When done, report the PR URL after a fresh read shows green CI and a Copilot approval of the current head. If the branch went through a design pivot or heavy multi-round churn in draft, offer a final pass with [`simplify-diff`](../simplify-diff/SKILL.md) before handing it over for human review.
+When done, report the PR URL after a fresh read shows green CI and a Copilot approval of the current head. If the branch went through a design pivot or heavy multi-round churn in draft, offer a final pass with [`simplify-code`](../simplify-code/SKILL.md) before handing it over for human review.

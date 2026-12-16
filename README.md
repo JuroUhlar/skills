@@ -52,7 +52,7 @@ Local checkout (Claude Code, Codex, GitHub Copilot CLI, opencode): clone this re
 5. Verify it works
    1. [`verify-with-proof`](skills/verify-with-proof/SKILL.md)
 6. Self-review
-   1. [`simplify-diff`](skills/simplify-diff/SKILL.md)
+   1. [`simplify-code`](skills/simplify-code/SKILL.md)
    2. [`code-review`](skills/code-review/SKILL.md)
    3. [`tdd`](skills/tdd/SKILL.md) (test audit)
    4. Apply [`core-principles`](skills/core-principles/SKILL.md)
