@@ -50,6 +50,8 @@ Create comments in a pending review. Never submit (omit `event`). The user posts
 
 - Stage only comments worth the author's time: drop speculative guards and tests for trivial wiring even if they appeared in the review report.
 - Re-fetch the live `headRefOid` and check commits pushed since the review before staging.
+- Prefix non-blocking comments with `nit: `.
+- Illustrate fixes with a `suggestion` block when the change is self-contained on the commented lines; use a short `diff` block when it also touches imports, other lines, or other files so a one-click suggestion won't break the build.
 
 ### One pending review
 

@@ -34,7 +34,7 @@ Write or update a concise PR description that explains why the change exists and
 One sentence: the problem this PR solves and what becomes possible once it ships.
 
 ### Things to note
-- 1 to 3 scannable reviewer notes (warnings, migrations, constraints, deliberate omissions, or surprising decisions). Write `- None.` when none apply.
+- 1 to 3 scannable reviewer notes (warnings, migrations, constraints, deliberate omissions, or surprising decisions). For multi-PR or cross-repo changes, cross-link companion PRs in `Context` and state whether they can merge in any order or require a specific rollout sequence. Write `- None.` when none apply.
 
 ### Verification
 At most 3 lines from verify-with-proof: highest-signal end-to-end check and result (no raw logs, omit routine CI lint/unit checks, name what was not verified). Omit if nothing ran.
