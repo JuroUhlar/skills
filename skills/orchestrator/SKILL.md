@@ -37,6 +37,15 @@ The main thread decides and integrates. Delegates and scripts do the bulk work.
   - `general-purpose`: only when none fits.
 - **Script repetitive edits:** write a script or codemod instead of hand-editing or fanning out N agents.
 
+## Fan-out and synthesis
+
+Skip fan-out when a few files or one query settle the question.
+
+- **Pre-scout when walking in cold:** when you do not yet know the right angles, run a few quick `Explore` scouts to map the terrain before assigning disjoint tracks.
+- **Keep tracks disjoint and off the main context:** assign non-overlapping angles, and have each subagent save its raw report to a scratch file and return only the path plus a 3-line summary.
+- **Run one whole-report synthesis pass:** pass every report whole, without pre-filtering or summarizing, into one `thinker` subagent so it catches contradictions and spot-checks high-impact claims against real files.
+- **Test load-bearing guesses with spikes:** when synthesis exposes risky fixes, performance claims, or open hypotheses, run targeted verification spikes or benchmarks and revise once if measurements contradict the conclusion.
+
 ## Loops and parallel work
 
 - **A retry must change something:** change context, capability, or task size; rerunning the same prompt is not a retry.

@@ -58,6 +58,7 @@
         "./snyk-api",
         "./socratic-tutor",
         "./stage-pr",
+        "./swarm",
         "./t3-unsettle",
         "./tdd",
         "./to-spec",
@@ -519,6 +520,15 @@
       "name": "stage-pr",
       "description": "Open a draft pull request for current work or branch. Iterate until CI is green and Copilot review approves. Use when the user asks to open, create, or stage a PR, or make a PR reviewable or ready for review.",
       "source": "./skills/stage-pr",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
+      "name": "swarm",
+      "description": "Use when the user invokes swarm.",
+      "source": "./skills/swarm",
       "strict": false,
       "skills": [
         "./"
