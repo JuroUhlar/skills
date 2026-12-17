@@ -8,6 +8,8 @@ metadata:
 
 # Simplify code
 
+Reduce implementation to it's inherent complexity, remove any accidental complexity.
+
 Cut unnecessary concepts, state, indirection, and unused work instead of chasing shorter lines. Preserve real capabilities, error behavior, and public contracts unless the user confirms a contract change; removing a feature is a human product call, never a cleanup. Run this on a branch diff before [`code-review`](../code-review/SKILL.md) so review and CI check the smaller diff, or on an existing file or subsystem.
 
 ## What to cut
