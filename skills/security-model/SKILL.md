@@ -1,7 +1,6 @@
 ---
 name: security-model
 description: Use when asked to write, review, or update a repository's SECURITY_MODEL.md to document its threat model, trust boundaries, security invariants, reportable finding classes, and exclusions for security reviewers and scanners.
-disable-model-invocation: true
 metadata:
   inspiration:
     - https://github.com/getsentry/skills/tree/main/skills/security-model

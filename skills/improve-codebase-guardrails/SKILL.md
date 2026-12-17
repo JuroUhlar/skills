@@ -21,12 +21,8 @@ Evaluate the repo against six categories:
 - **Wired CI checks:** package scripts, pre-commit hooks, and CI workflows all run, and their config files are actually read by the installed tool version rather than silently ignored or skipped. Missing lint, type-check, or test runs in CI is always the first gap to fix.
 - **Formatting and strict compiler flags:** auto-formatting and strict type-checking flags are enabled and enforced in CI.
 - **Linting:** high-signal safety rules are turned on. For TypeScript repos, see [`@cloudflare/oxlint-config`](https://github.com/cloudflare/oxlint-config) or tighten the repo's existing linter similarly.
-- **Dead code, diff checks, and import boundaries:** unused code, weakened tests, test-only branches, and forbidden imports fail automatically. For  TypeScript repos, see [Fallow](references/fallow.md) or a similar tool.
-- **Workflow security:** for GitHub Actions workflows, use [zizmor](https://github.com/zizmorcore/zizmor) or similar tool in CI to check every workflow for:
-  - unpinned actions
-  - missing `permissions:` blocks
-  - checkout credentials left on disk
-  - template injection
+- **Dead code, diff checks, and import boundaries:** unused code, weakened tests, test-only branches, and forbidden imports fail automatically. For TypeScript repos, see [Fallow](references/fallow.md) or a similar tool.
+- **Workflow and supply-chain security:** dependencies, CI workflows, release pipelines, and deployed artifacts cannot run unreviewed code or leak publish credentials. See [supply-chain guardrails](references/supply-chain.md).
 - **End-to-end and regression verification:** behavioral tests, a project verification skill, or performance benchmarks guard flows where silent regressions matter (see [`tdd`](../tdd/SKILL.md) and [`create-verification-skill`](../create-verification-skill/SKILL.md)).
 
 ## Choose the mode

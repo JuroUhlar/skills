@@ -91,6 +91,8 @@ Improve the codebase itself rather than one user-facing behavior. Push fixes as 
 2. **Static analysis, CI, and tests:** catch mistakes automatically with linters, strict flags, diff checks, and tests via [`improve-codebase-guardrails`](../improve-codebase-guardrails/SKILL.md), or add end-to-end verification with [`create-verification-skill`](../create-verification-skill/SKILL.md).
 3. **Prose and docs:** keep repo docs and agent instructions accurate and minimal with [`improve-codebase-docs`](../improve-codebase-docs/SKILL.md), moving any enforceable rule up to layers 1 or 2.
 
+For repos with public ingress, customer-deployed code, or tenant boundaries, also document and verify threat models and security invariants with [`security-model`](../security-model/SKILL.md).
+
 ## Throughout
 
 - Design and refactor decisions: [`core-principles`](../core-principles/SKILL.md).
