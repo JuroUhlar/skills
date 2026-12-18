@@ -363,7 +363,7 @@ function main() {
         '{\n' +
         '  "output": "/abs/path/out.mp4",\n' +
         '  "fps": 30,\n' +
-        '  "maxPauseSec": 1.2,\n' +
+        '  "maxPauseSec": 0,\n' +
         '  "clips": [\n' +
         '    { "path": "/abs/clip1.mp4", "zooms": [{ "start": 2, "end": 4.5, "x": 0.5, "y": 0.4, "scale": 1.5 }] },\n' +
         '    { "card": "Tab closed mid-deploy", "subtitle": "Reopening in a new tab", "duration": 1.4 },\n' +
@@ -388,7 +388,7 @@ function main() {
   const width = (plan.width ?? baseInfo.width) & ~1
   const height = (plan.height ?? baseInfo.height) & ~1
   const fps = plan.fps ?? 30
-  const maxPauseSec = plan.maxPauseSec ?? 1.2
+  const maxPauseSec = plan.maxPauseSec ?? 0
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rbv-'))
   try {

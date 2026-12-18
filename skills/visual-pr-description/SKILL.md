@@ -20,6 +20,7 @@ Write or update a concise PR description that explains why the change exists and
 3. Redact private details in any repo: exclude customer or org names, user emails, support-ticket contents, secrets, and personal data; describe the technical symptom instead. In public repos, also leave out vault or secret names. Slack and Jira links are fine.
 4. Draft the body using the repo's PR template if present, or the fallback template below. When updating an existing PR, rewrite to that template rather than appending, while preserving author-written sections (notes, screenshots, links); note any section you remove.
 5. Publish to an existing PR with `gh pr edit {url} --body-file - <<'EOF'` (or pass `--body-file - <<'EOF'` to the caller's `gh pr create` when explicitly creating one) so backticks and `$` in Markdown code blocks are never expanded by the shell, verify the update succeeded, and reply with a short summary and PR link.
+6. **Local videos and screenshots:** `gh` has no API to upload `user-attachments/assets` media. To embed local `.mp4` or image files so GitHub renders them inline (including native `<video>` players), run [`scripts/upload-gh-asset`](scripts/upload-gh-asset) `<pr-or-issue-url> <local-file-path>` (also on `PATH` as `upload-gh-asset`) to get the `https://github.com/user-attachments/assets/...` URL without editing the PR. Paste a video URL on its own line so GitHub renders a native player, or embed an image URL with `![alt](https://...)`.
 
 ## Template
 

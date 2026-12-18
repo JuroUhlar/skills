@@ -35,16 +35,13 @@ Find the bugs and design problems that matter most. Report a few solid findings 
    - Public APIs or performance-sensitive code
 5. **Prior discussion (for PRs):** read the PR description, top-level comments, review summaries, and every inline comment thread, including resolved and outdated threads and their replies. Reuse the same `<pr>` identifier with `gh pr view <pr> --comments`, `gh api --paginate repos/<owner>/<repo>/pulls/<number>/comments`, and the GraphQL `reviewThreads` query for `isResolved` and `isOutdated`. Decisions to leave something for later often live in top-level comments.
 6. **Announce your review mode** before reading the diff, sized from the same diff command(s) with `--stat`:
-   `Mode: three sub-agents | one sub-agent | direct (<reason>); High-risk areas: <areas or none>`.
+   `Mode: three sub-agents | direct (<reason>); High-risk areas: <areas or none>`.
 
 ## How to run the review
 
-Pick the mode based on size, risk, and who wrote the change:
-- **Large or risky change:** run three parallel `thinker` sub-agents (**Intent and tests**, **Design and standards**, and **Production and security**), whether you or someone else wrote it.
-  - A change counts as large if it changes more than about 300 non-test lines, is hard to undo in production (such as a database migration or public API change), or touches any high-risk area. If you are unsure, treat it as large.
-  - In the main thread, skip reading the diff beforehand. Let each sub-agent review its own area independently, then combine their reports at the end.
-- **Small change you wrote:** send one fresh `thinker` sub-agent across all three review areas so you are not grading your own reasoning.
-- **Small change someone else wrote:** review it directly in the main thread without sub-agents.
+Pick the mode based only on the change itself (size, scope, and risk), never on who wrote it:
+- **Default (`three sub-agents`):** run three parallel `thinker` sub-agents (**Intent and tests**, **Design and standards**, and **Production and security**). Skip reading the diff in the main thread beforehand; let each sub-agent review its own area independently, then combine their reports at the end.
+- **Trivial, low-risk change (`direct`):** review directly in the main thread only when the change is genuinely tiny and self-contained (such as a small single-file tweak or doc fix) and touches no high-risk areas or non-trivial production behavior. If you are unsure, use `three sub-agents`.
 - BAD: "The diff is mostly tests, so I will review it myself" on a change that touches database writes.
 
 Rules for every sub-agent brief:

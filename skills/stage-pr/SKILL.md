@@ -7,7 +7,7 @@ description: >-
 
 # Make a PR reviewable
 
-Before opening a PR, run [`simplify-code`](../simplify-code/SKILL.md) on the branch diff unless it already ran or the diff is a tiny single-file change. Then open the PR in a draft state, with its body written by [`visual-pr-description`](../visual-pr-description/SKILL.md). Keep iterating until CI is green and the requested Copilot review approves. Leave the PR in draft.
+Before opening a PR, run [`simplify-code`](../simplify-code/SKILL.md) on the branch diff unless it already ran or the diff is a tiny single-file change. Check `git diff --stat origin/<base>...HEAD` against `simplify-code`'s fan-out threshold (>300 non-test lines or >5 files) and run the full 3+1 `thinker` pass when exceeded; never substitute a mental skim. State the `simplify-code` outcome (cuts applied or clean pass) when reporting the PR. Then open the PR in a draft state, with its body written by [`visual-pr-description`](../visual-pr-description/SKILL.md). Keep iterating until CI is green and the requested Copilot review approves. Leave the PR in draft.
 
 If the work has a ticket (in the branch name, like `INTER-1234-feat-...`, or in the conversation), start the title with `<KEY>: ` and link the ticket in the body. No ticket: ask once whether to link an existing one, create one, or open without.
 

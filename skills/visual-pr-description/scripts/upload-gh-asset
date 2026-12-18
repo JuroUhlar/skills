@@ -1,0 +1,282 @@
+#!/usr/bin/env node
+
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const ASSET_URL_RE = /https:\/\/github\.com\/user-attachments\/assets\/[0-9a-fA-F-]+/g;
+const DEFAULT_TIMEOUT_MS = Number(process.env.UPLOAD_GH_ASSET_TIMEOUT_MS) || 120_000;
+const POLL_INTERVAL_MS = 500;
+
+function usage() {
+  process.stderr.write(
+    "Usage: upload-gh-asset <pr-or-issue-url> <local-file-path>\n" +
+      "\n" +
+      "Uploads a local screenshot or video to GitHub user-attachments/assets via\n" +
+      "the browse CLI and prints only the resulting URL to stdout.\n" +
+      "\n" +
+      "Environment:\n" +
+      "  BROWSE_BIN                 Path to browse binary (default: browse in PATH or ~/.local/bin/browse)\n" +
+      "  UPLOAD_GH_ASSET_TIMEOUT_MS Upload timeout in ms (default: 120000)\n",
+  );
+}
+
+function fail(message, code = 1) {
+  process.stderr.write(`upload-gh-asset: ${message}\n`);
+  process.exit(code);
+}
+
+function resolveBrowseBin() {
+  if (process.env.BROWSE_BIN) return process.env.BROWSE_BIN;
+  const localBin = path.join(os.homedir(), ".local", "bin", "browse");
+  try {
+    execFileSync("browse", ["version"], { stdio: "ignore" });
+    return "browse";
+  } catch {
+    if (fs.existsSync(localBin)) return localBin;
+    fail("browse CLI not found in PATH or ~/.local/bin/browse");
+  }
+}
+
+function runBrowse(browseBin, args, { allowFailure = false } = {}) {
+  try {
+    return execFileSync(browseBin, args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 10 * 1024 * 1024,
+    });
+  } catch (err) {
+    if (allowFailure) return "";
+    const detail = (err.stderr || err.stdout || err.message || "").trim();
+    fail(`browse ${args[0]} failed: ${detail}`);
+  }
+}
+
+function runBrowseJson(browseBin, args) {
+  const out = runBrowse(browseBin, args).trim();
+  try {
+    return JSON.parse(out);
+  } catch {
+    fail(`unexpected JSON from browse ${args[0]}: ${out.slice(0, 300)}`);
+  }
+}
+
+function stageFileInTemp(srcPath) {
+  const tmpRoot = fs.realpathSync(os.tmpdir());
+  const tmpDir = fs.mkdtempSync(path.join(tmpRoot, "upload-gh-asset-"));
+  const stagedPath = path.join(tmpDir, path.basename(srcPath));
+  try {
+    fs.copyFileSync(srcPath, stagedPath, fs.constants.COPYFILE_FICLONE);
+  } catch {
+    fs.copyFileSync(srcPath, stagedPath);
+  }
+  return { tmpDir, stagedPath };
+}
+
+function sleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  if (args.length === 0 || args.includes("-h") || args.includes("--help")) {
+    usage();
+    process.exit(args.length === 0 ? 1 : 0);
+  }
+  if (args.length !== 2) {
+    usage();
+    process.exit(1);
+  }
+
+  const [rawUrl, rawFilePath] = args;
+
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(rawUrl);
+  } catch {
+    fail(`invalid URL: ${rawUrl}`);
+  }
+  if (parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "github.com") {
+    fail(`expected an https://github.com/... PR or issue URL, got: ${rawUrl}`);
+  }
+
+  const filePath = path.resolve(rawFilePath);
+  let stat;
+  try {
+    stat = fs.statSync(filePath);
+  } catch {
+    fail(`file not found: ${filePath}`);
+  }
+  if (!stat.isFile()) {
+    fail(`not a regular file: ${filePath}`);
+  }
+
+  const browseBin = resolveBrowseBin();
+  const { tmpDir, stagedPath } = stageFileInTemp(filePath);
+
+  let tab = null;
+  let cleanedUp = false;
+
+  const cleanup = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    if (tab !== null) {
+      runBrowse(browseBin, ["tabs", "close", "--tab", String(tab)], { allowFailure: true });
+      tab = null;
+    }
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {
+      // Ignore cleanup errors.
+    }
+  };
+
+  for (const sig of ["SIGINT", "SIGTERM"]) {
+    process.on(sig, () => {
+      cleanup();
+      process.exit(130);
+    });
+  }
+
+  try {
+    const nav = runBrowseJson(browseBin, ["navigate", rawUrl, "--waitUntil", "settle"]);
+    if (!nav || nav.tab === undefined || nav.tab === null) {
+      fail(`browse navigate did not return a tab id: ${JSON.stringify(nav)}`);
+    }
+    tab = nav.tab;
+
+    if (typeof nav.url === "string" && /\/login(\b|[/?#])/.test(nav.url)) {
+      fail("GitHub redirected to login; sign in to GitHub in your browser first");
+    }
+
+    const prepExpr = `(() => {
+      document.querySelectorAll('[data-upload-gh-asset-target]').forEach(el => {
+        el.removeAttribute('data-upload-gh-asset-target');
+      });
+
+      const target =
+        document.querySelector('#fc-new_comment_field') ||
+        document.querySelector('#new_comment_form input[type="file"]') ||
+        document.querySelector('file-attachment input[type="file"]') ||
+        document.querySelector('input[type="file"]') ||
+        [...document.querySelectorAll('button, [role="button"]')].find(el => {
+          const text = ((el.innerText || el.textContent || '') + ' ' + (el.getAttribute('aria-label') || '')).toLowerCase();
+          return text.includes('add files') || text.includes('attach files');
+        });
+
+      if (!target) {
+        return { found: false };
+      }
+
+      target.setAttribute('data-upload-gh-asset-target', '1');
+
+      const textareas = [...document.querySelectorAll('textarea')];
+      const existingValues = textareas.map(ta => ta.value || '');
+      return {
+        found: true,
+        tag: target.tagName,
+        existingValues,
+      };
+    })()`;
+
+    const prep = runBrowseJson(browseBin, ["eval", "--tab", String(tab), prepExpr]);
+    if (!prep || !prep.found) {
+      fail(
+        "could not find a GitHub file upload input or attach button on the page " +
+          "(check that the PR/issue is accessible and you are signed in)",
+      );
+    }
+
+    const existingUrls = new Set();
+    for (const val of prep.existingValues || []) {
+      for (const match of val.matchAll(ASSET_URL_RE)) {
+        existingUrls.add(match[0]);
+      }
+    }
+
+    runBrowseJson(browseBin, [
+      "upload",
+      "--tab",
+      String(tab),
+      "--selector",
+      '[data-upload-gh-asset-target="1"]',
+      "--files",
+      stagedPath,
+    ]);
+
+    const pollExpr = `(() => {
+      const values = [...document.querySelectorAll('textarea')].map(ta => ta.value || '');
+      const errorSelectors = [
+        '.js-upload-failed:not([hidden])',
+        '.js-upload-too-big:not([hidden])',
+        '.js-upload-failed-empty:not([hidden])',
+        '.js-upload-failed-malformed:not([hidden])',
+        '.js-upload-failed-policy:not([hidden])',
+      ];
+      let errorText = null;
+      for (const sel of errorSelectors) {
+        const el = document.querySelector(sel);
+        if (el && el.offsetParent !== null) {
+          errorText = (el.innerText || el.textContent || '').trim();
+          if (errorText) break;
+        }
+      }
+      return { values, errorText };
+    })()`;
+
+    const deadline = Date.now() + DEFAULT_TIMEOUT_MS;
+    let uploadedUrl = null;
+
+    while (Date.now() < deadline) {
+      const state = runBrowseJson(browseBin, ["eval", "--tab", String(tab), pollExpr]);
+      for (const val of state.values || []) {
+        for (const match of val.matchAll(ASSET_URL_RE)) {
+          if (!existingUrls.has(match[0])) {
+            uploadedUrl = match[0];
+            break;
+          }
+        }
+        if (uploadedUrl) break;
+      }
+      if (uploadedUrl) break;
+
+      if (state.errorText) {
+        fail(`GitHub rejected the upload: ${state.errorText}`);
+      }
+
+      sleep(POLL_INTERVAL_MS);
+    }
+
+    if (!uploadedUrl) {
+      fail(`timed out after ${DEFAULT_TIMEOUT_MS}ms waiting for GitHub asset URL`);
+    }
+
+    // Restore original textarea values so GitHub does not persist a stray comment draft.
+    const restoreExpr = `((originals) => {
+      const textareas = [...document.querySelectorAll('textarea')];
+      textareas.forEach((ta, idx) => {
+        if (idx < originals.length && ta.value !== originals[idx]) {
+          const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+          if (setter) {
+            setter.call(ta, originals[idx]);
+          } else {
+            ta.value = originals[idx];
+          }
+          ta.dispatchEvent(new Event('input', { bubbles: true }));
+          ta.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+      return true;
+    })(${JSON.stringify(prep.existingValues || [])})`;
+
+    runBrowse(browseBin, ["eval", "--tab", String(tab), restoreExpr], { allowFailure: true });
+
+    cleanup();
+    process.stdout.write(`${uploadedUrl}\n`);
+  } finally {
+    cleanup();
+  }
+}
+
+main();

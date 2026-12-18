@@ -35,6 +35,7 @@ When no real check is possible (for example, it requires production access or hu
 - **Observe side effects:** verify database rows, created files, or sent messages, not only visible UI text.
 - **Check dry-run and test modes:** observe what they actually skip, because some still hit the network.
 - **Suspect your observation first:** when verification fails or looks strange, verify that your test setup is actually observing the right thing before blaming the app.
+- **Calibrate zero-result queries:** before claiming something is absent, unconfigured, or blocked because a search or query returned 0 results, verify the exact field name and value format against a known-present sibling or an unfiltered window around a known event.
 - **Reuse existing verification skills:** use the repo's project verification skill (`verify-<app>`) if one exists. Otherwise write a throwaway probe without adding repo dependencies.
 - **Cover every entry point:** when a feature has multiple entry points, testing one convenient path is incomplete proof.
 - **Prefer reusable scripts:** script the check so a reviewer can re-run it, keep the script and its output as an artifact, and link them from the PR.
